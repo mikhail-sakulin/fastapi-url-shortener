@@ -1,0 +1,20 @@
+[project]
+name = "fastapi-url-shortener"
+version = "1.0.0"
+description = "FastAPI URL shortener service"
+readme = "README.md"
+authors = [
+    { name = "Mikhail Sakulin", email = "mv.sakulin@yandex.ru" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "fastapi[standard]>=0.165.0",
+    "pydantic-settings>=2.16.3",
+    "redis>=8.2.0",
+    "sqlalchemy[asyncio]>=2.1.9",
+]
+
+[tool.uv]
+link-mode = "copy"
