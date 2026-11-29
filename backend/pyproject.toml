@@ -16,5 +16,74 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.1.9",
 ]
 
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
 [tool.uv]
 link-mode = "copy"
+
+
+[tool.ruff]
+# Максимальная длина строки
+line-length = 100
+# Игнорировать файлы из списка exclude, даже если их передали явно
+force-exclude = true
+# Список папок и файлов для игнорирования проверок
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+# Группы правил для проверки кода (flake + isort):
+# E, W - стиль кода
+# F - логические ошибки и неиспользуемый код
+# I- сортировка импортов
+# C90 - цикломатическая сложность функций (включает проверку)
+# B - плохие практики
+# UP - обновление синтаксиса под актуальный Python
+select = ["E", "W", "F", "I", "C90", "B", "UP"]
+
+[tool.ruff.lint.mccabe]
+# Цикломатическая сложность функций (задает числовой порог)
+max-complexity = 12
+
+[tool.ruff.lint.isort]
+# Две пустые строки после импортов
+lines-after-imports = 2
+# Уведомляет сортировщик импортов, что app - не стороння библиотека
+known-first-party = ["app"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Не запрещать вызовы объектов в значениях по умолчанию для перечисленных объектов
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.Path",
+    "fastapi.Body",
+    "fastapi.Header",
+    "fastapi.Cookie",
+    "fastapi.Form",
+    "fastapi.File",
+    "fastapi.Security",
+]
+
+
+[tool.mypy]
+# Набор строгих проверок, например, обязательные аннотации у функций
+strict = true
+# Плагин Pydantic для mypy
+plugins = ["pydantic.mypy"]
+# Регулярные выражения для исключения папок и файлов
+exclude = ["migrations/"]
+
+
+[tool.pytest.ini_options]
+# Каталог с тестами
+testpaths = ["tests"]
+# Добавляет текущую директорию в список путей поиска модулей при запуске тестов
+pythonpath = ["."]
+# Флаги команды pytest
+addopts = "--strict-markers -v"
