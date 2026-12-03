@@ -1,0 +1,6 @@
+services:
+  postgres:
+    env_file:
+      - .env.dev
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5435}:5432"
