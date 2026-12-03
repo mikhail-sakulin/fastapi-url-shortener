@@ -9,7 +9,7 @@ class UnitOfWorkProtocol(Protocol):
     Протокол Unit of Work. Объединяет репозитории в рамках одной транзакции в БД.
 
     Поля экземпляров:
-    - short_urls: ShortUrlRepositoryProtocol - репозиторий short URL
+        short_urls: ShortUrlRepositoryProtocol - репозиторий short URL
     """
 
     short_urls: ShortUrlRepositoryProtocol

@@ -16,11 +16,11 @@ class ShortUrl:
     Short URL. Slug не хранится в БД, а вычисляется по "id".
 
     Поля экземпляров:
-    - id: int | None - id записи в БД (None до сохранения)
-    - original_url: OriginalUrl - исходный URL для редиректа
-    - created_at: datetime - время создания ссылки
-    - state_ip: str - IP-адрес клиента при создании ссылки
-    - last_accessed_at: datetime | None - время последнего перехода по ссылке
+        id: int | None - id записи в БД (None до сохранения)
+        original_url: OriginalUrl - исходный URL для редиректа
+        created_at: datetime - время создания ссылки
+        state_ip: str - IP-адрес клиента при создании (или изменении состояния) ссылки
+        last_accessed_at: datetime | None - время последнего перехода по ссылке
     """
 
     id: int | None = None

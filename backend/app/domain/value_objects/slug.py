@@ -15,11 +15,11 @@ class Slug:
     путем кодирования ID short URL.
 
     Поля класса:
-    - LENGTH: ClassVar[int] - длина slug
-    - _PATTERN: ClassVar[re.Pattern[str]] - регулярное выражение для валидации slug
+        LENGTH: ClassVar[int] - длина slug
+        _PATTERN: ClassVar[re.Pattern[str]] - регулярное выражение для валидации slug
 
     Поля экземпляров:
-    - value: str - значение slug
+        value: str - значение slug
     """
 
     LENGTH: ClassVar[int] = 6

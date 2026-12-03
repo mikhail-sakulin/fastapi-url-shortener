@@ -12,11 +12,11 @@ class OriginalUrl:
     Original URL, на который редиректит short URL. Разрешены только http/https.
 
     Поля класса:
-    - MAX_LENGTH: ClassVar[int] - максимальная длина original URL
-    - ALLOWED_SCHEMES: ClassVar[frozenset[str]] - разрешенные схемы URL (сетевые протоколы)
+        MAX_LENGTH: ClassVar[int] - максимальная длина original URL
+        ALLOWED_SCHEMES: ClassVar[frozenset[str]] - разрешенные схемы URL (сетевые протоколы)
 
     Поля экземпляров:
-    - value: str - значение original URL
+        value: str - значение original URL
     """
 
     MAX_LENGTH: ClassVar[int] = 2048

@@ -15,8 +15,8 @@ class CreateShortUrlUseCase:
     Use case: создание short URL.
 
     Поля экземпляров:
-    - uow: UnitOfWorkProtocol - Unit of Work для работы с БД
-    - slug_codec: SlugCodec - доменный сервис преобразования id <-> slug
+        uow: UnitOfWorkProtocol - Unit of Work для работы с БД
+        slug_codec: SlugCodec - доменный сервис преобразования id <-> slug
     """
 
     uow: UnitOfWorkProtocol
