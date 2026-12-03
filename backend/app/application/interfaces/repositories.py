@@ -8,8 +8,12 @@ class ShortUrlRepositoryProtocol(Protocol):
 
     async def add(self, short_url: ShortUrl) -> int:
         """
-        Добавляет новую ссылку в БД и возвращает присвоенный ей id.
+        Добавляет новую ссылку (short URL) в БД и возвращает присвоенный ей id.
 
         Транзакцию не коммитит, коммит выполняет Unit of Work.
         """
+        ...
+
+    async def get_by_id(self, short_url_id: int) -> ShortUrl | None:
+        """Возвращает short URL по id или None, если такой записи нет."""
         ...
