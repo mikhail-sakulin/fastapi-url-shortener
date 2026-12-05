@@ -1,0 +1,76 @@
+"""Описание API для OpenAPI."""
+
+from typing import Any
+
+from fastapi.routing import APIRoute
+
+from app.presentation.api.openapi_schemas import ErrorResponse
+
+
+API_VERSION = "1.0.0"
+
+API_SUMMARY = "API сервиса сокращения ссылок."
+
+API_DESCRIPTION = """"""
+
+API_TAGS: list[dict[str, Any]] = [
+    {
+        "name": "Short URLs",
+        "description": "Создание коротких ссылок.",
+    },
+    {
+        "name": "Redirect",
+        "description": (
+            "Публичный переход по короткой ссылке. Находится вне версионирования API. "
+            "Адрес вида `/<slug>`."
+        ),
+    },
+]
+
+
+# APIRoute - класс одного эндпоинта, экземпляры создаются
+# неявно при @router.get(...) / @app.post(...).
+# APIRouter - класс группы маршрутов.
+def generate_operation_id(route: APIRoute) -> str:
+    """
+    operationID - технический ID эндпоинта, по умолчанию <имя функции>_<URL>_<HTTP-метод>. Задается
+    как только имя функции.
+    """
+    return route.name
+
+
+# Шаблоны ответов (схемы и примеры) для OpenAPI.
+INVALID_ORIGINAL_URL_RESPONSE: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "Переданный URL не прошел проверку.",
+    "content": {
+        "application/json": {
+            "examples": {
+                "scheme": {
+                    "summary": "Недопустимая схема",
+                    "value": {"detail": "допускаются только схемы: http, https"},
+                },
+                "empty": {
+                    "summary": "Пустой URL",
+                    "value": {"detail": "URL не может быть пустым"},
+                },
+                "whitespace": {
+                    "summary": "Пробелы в URL",
+                    "value": {"detail": "URL не должен содержать пробельных символов"},
+                },
+            }
+        }
+    },
+}
+
+NOT_FOUND_RESPONSE: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "Short URL не найден (в том числе если slug имеет неверный формат).",
+    "content": {"application/json": {"example": {"detail": "Short URL не найден"}}},
+}
+
+INTERNAL_ERROR_RESPONSE: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "Внутренняя ошибка сервера.",
+    "content": {"application/json": {"example": {"detail": "Внутренняя ошибка сервера"}}},
+}
