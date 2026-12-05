@@ -1,0 +1,40 @@
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse
+
+from app.application.exceptions import ShortUrlNotFoundError
+from app.domain.exceptions import InvalidOriginalUrlError, InvalidSlugError
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    """Регистрирует обработчики исключений."""
+
+    @app.exception_handler(InvalidOriginalUrlError)
+    async def invalid_original_url_handler(
+        request: Request, exc: InvalidOriginalUrlError
+    ) -> JSONResponse:
+        """Невалидный original URL."""
+        return JSONResponse(
+            content={"detail": str(exc)},
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # Для скрытия логики реализации slug клиенту возвращается один ответ.
+    @app.exception_handler(InvalidSlugError)
+    @app.exception_handler(ShortUrlNotFoundError)
+    async def short_url_not_found_handler(request: Request, exc: Exception) -> JSONResponse:
+        """Slug неверного формата или ссылки с таким slug не существует."""
+        return JSONResponse(
+            content={"detail": "Short URL не найден"},
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    # Необработанные исключения (в том числе IdOutOfRangeError) отдаются в общем формате.
+    # При указании Exception после отправки ответа клиенту заново вызывается исключение (в
+    # ServerErrorMiddleware Starlette) и traceback пишется в консоль.
+    @app.exception_handler(Exception)
+    async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+        """Необработанные исключения."""
+        return JSONResponse(
+            content={"detail": "Внутренняя ошибка сервера"},
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
