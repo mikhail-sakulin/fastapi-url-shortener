@@ -34,7 +34,7 @@ line-length = 100
 # Игнорировать файлы из списка exclude, даже если их передали явно
 force-exclude = true
 # Список папок и файлов для игнорирования проверок
-extend-exclude = ["migrations"]
+extend-exclude = ["alembic"]
 
 [tool.ruff.lint]
 # Группы правил для проверки кода (flake + isort):
@@ -77,7 +77,7 @@ strict = true
 # Плагин Pydantic для mypy
 plugins = ["pydantic.mypy"]
 # Регулярные выражения для исключения папок и файлов
-exclude = ["migrations/"]
+exclude = ["alembic/"]
 
 
 [tool.pytest.ini_options]
