@@ -8,11 +8,22 @@ class UnitOfWorkProtocol(Protocol):
     """
     Протокол Unit of Work. Объединяет репозитории в рамках одной транзакции в БД.
 
-    Поля экземпляров:
+    Свойства экземпляров:
         short_urls: ShortUrlRepositoryProtocol - репозиторий short URL
     """
 
-    short_urls: ShortUrlRepositoryProtocol
+    # short_urls объявлено как @property без сеттера: протокол разрешает только чтение (извне).
+    #
+    # При указании "short_urls: ShortUrlRepositoryProtocol" вместо @property будет считаться,
+    # что поле можно и читать, и изменять. Тогда mypy будет требовать строгого совпадения типов:
+    # в протоколе и реализации. В реализации тип поля short_urls не получится указать как
+    # FakeShortUrlRepository для тестирования.
+    #
+    # При замене на свойство @property без сеттера задается только чтение (извне), запись
+    # невозможна. Тогда тип поля в реализации не обязан быть строго ShortUrlRepositoryProtocol и
+    # FakeShortUrlRepository допустим.
+    @property
+    def short_urls(self) -> ShortUrlRepositoryProtocol: ...
 
     async def __aenter__(self) -> Self:
         """Открывает транзакцию в БД."""
