@@ -1,0 +1,84 @@
+from dataclasses import replace
+from types import TracebackType
+from typing import Self
+
+from app.domain.entities.short_url import ShortUrl
+
+
+class FakeShortUrlRepository:
+    """
+    Fake репозиторий short URL, сохраняющий объекты в ОП, реализует ShortUrlRepositoryProtocol.
+
+    Поля экземпляров:
+        committed: dict[int, ShortUrl] - записи, закоммиченные транзакцией
+        _pending: dict[int, ShortUrl] - записи текущей незакоммиченной транзакции
+        _next_id: int - следующий id
+    """
+
+    def __init__(self, first_id: int) -> None:
+        self.committed: dict[int, ShortUrl] = {}
+        self._pending: dict[int, ShortUrl] = {}
+        self._next_id = first_id
+
+    async def add(self, short_url: ShortUrl) -> int:
+        """Присваивает id и кладет запись в репозиторий."""
+        new_id = self._next_id
+        self._next_id += 1
+        # ShortUrl неизменяем, создается копия с нужным id.
+        self._pending[new_id] = replace(short_url, id=new_id)
+        return new_id
+
+    async def get_by_id(self, short_url_id: int) -> ShortUrl | None:
+        """Возвращает запись по id."""
+        if short_url_id in self._pending:
+            return self._pending[short_url_id]
+        return self.committed.get(short_url_id)
+
+    def commit(self) -> None:
+        """Фиксирует записи текущей транзакции."""
+        self.committed.update(self._pending)
+        self._pending.clear()
+
+    def rollback(self) -> None:
+        """Откатывает записи текущей транзакции."""
+        self._pending.clear()
+
+
+class FakeUnitOfWork:
+    """
+    Fake Unit of Work, реализует UnitOfWorkProtocol.
+
+    Поля экземпляров:
+        short_urls: FakeShortUrlRepository - репозиторий FakeShortUrlRepository
+        _entered_count: int - число входов в блок async with
+        _in_context: bool - находится ли выполнение внутри блока async with
+    """
+
+    def __init__(self, first_id: int = 1) -> None:
+        self.short_urls = FakeShortUrlRepository(first_id)
+        self._entered_count = 0
+        self._in_context = False
+
+    @property
+    def entered_count(self) -> int:
+        """Возвращает количество входов в блок async with."""
+        return self._entered_count
+
+    async def __aenter__(self) -> Self:
+        self._entered_count += 1
+        self._in_context = True
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        self._in_context = False
+        self.short_urls.rollback()
+
+    async def commit(self) -> None:
+        if not self._in_context:
+            raise RuntimeError("commit() можно вызывать только внутри блока async with")
+        self.short_urls.commit()
