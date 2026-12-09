@@ -1,0 +1,59 @@
+from collections.abc import AsyncIterator
+
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.application.interfaces.uow import UnitOfWorkProtocol
+from app.domain.services.slug_codec import SlugCodec
+from app.infrastructure.db.uow import SqlAlchemyUnitOfWork
+from app.main import create_app
+from app.presentation.api.deps import get_slug_codec, get_uow
+
+
+@pytest.fixture
+def application(
+    session_factory: async_sessionmaker[AsyncSession],
+    slug_codec: SlugCodec,
+) -> FastAPI:
+    """
+    Приложение с тестовой БД, изменения откатываются после каждого теста.
+
+    Lifespan не запускается, так как он создал бы engine для dev БД. Вместо lifespan
+    приложение получает ресурсы через подмененные зависимости.
+    """
+    application = create_app()
+
+    def override_get_uow() -> UnitOfWorkProtocol:
+        return SqlAlchemyUnitOfWork(session_factory)
+
+    def override_get_slug_codec() -> SlugCodec:
+        return slug_codec
+
+    application.dependency_overrides[get_uow] = override_get_uow
+    application.dependency_overrides[get_slug_codec] = override_get_slug_codec
+    return application
+
+
+@pytest.fixture
+async def client(application: FastAPI) -> AsyncIterator[AsyncClient]:
+    """HTTP-клиент, исключения приложения пробрасываются в тест."""
+    # Запросы идут в приложение напрямую, без uvicorn и сетевого порта
+    transport = ASGITransport(app=application)
+    # base_url - условный адрес, чтобы в тестах писать только путь
+    async with AsyncClient(transport=transport, base_url="http://test") as http_client:
+        yield http_client
+
+
+@pytest.fixture
+async def client_no_raise(application: FastAPI) -> AsyncIterator[AsyncClient]:
+    """
+    HTTP-клиент, исключение в тест не пробрасывается, а возвращается 500 ответ.
+
+    Нужен для проверки обработчика Exception: после отправки 500 ответа Starlette заново вызывает
+    исключение, при raise_app_exceptions=True ASGITransport пробросит его в тест.
+    """
+    transport = ASGITransport(app=application, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as http_client:
+        yield http_client
