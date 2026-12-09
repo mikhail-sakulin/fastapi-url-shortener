@@ -21,6 +21,9 @@ dev = [
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-timeout>=2.4.0",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.17.6",
 ]
 
@@ -86,4 +89,18 @@ testpaths = ["tests"]
 # Добавляет текущую директорию в список путей поиска модулей при запуске тестов
 pythonpath = ["."]
 # Флаги команды pytest
-addopts = "--strict-markers -v"
+addopts = "--strict-markers -v -n 4 --timeout=10"
+# Таймаут считается только на тело теста, таймаут не распространяется на setup и teardown фикстур.
+timeout_func_only = true
+# Настройки pytest-asyncio
+# async-тесты и async-фикстуры работают без @pytest.mark.asyncio
+asyncio_mode = "auto"
+# Указывает, в каком event loop запускать асихронные фикстуры. При "session" используется один event loop
+# на всю сессию тестирования (на каждый процесс xdist). Задается, поскольку соединения asyncpg
+# привязаны к loop, в котором созданы, поэтому фикстура с session с соединением и тест должны
+# быть в одном event loop.
+asyncio_default_fixture_loop_scope = "session"
+# Аналогичная настройка для тестов.
+asyncio_default_test_loop_scope = "session"
+# Превращает Warnings в Exceptions, тесты упадут, если есть Warnings.
+filterwarnings = ["error"]
