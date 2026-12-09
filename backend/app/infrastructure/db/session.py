@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 
-def create_engine(url: URL) -> AsyncEngine:
+def create_app_async_engine(url: URL) -> AsyncEngine:
     """
     Создает асинхронный engine с пулом соединений.
     """

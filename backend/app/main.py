@@ -5,7 +5,7 @@ from fastapi import FastAPI, status
 
 from app.config import get_settings
 from app.domain.services.slug_codec import SlugCodec
-from app.infrastructure.db.session import create_engine, create_session_factory
+from app.infrastructure.db.session import create_app_async_engine, create_session_factory
 from app.presentation.api.error_handlers import register_error_handlers
 from app.presentation.api.openapi import (
     API_DESCRIPTION,
@@ -24,7 +24,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Создает ресурсы при запуске приложения и освобождает их при остановке."""
     settings = get_settings()
 
-    engine = create_engine(settings.database.url)
+    engine = create_app_async_engine(settings.database.url)
     application.state.session_factory = create_session_factory(engine)
     application.state.slug_codec = SlugCodec(settings.slug.secret_key.get_secret_value().encode())
 
