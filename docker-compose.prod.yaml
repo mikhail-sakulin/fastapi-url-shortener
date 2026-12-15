@@ -1,0 +1,46 @@
+services:
+  postgres:
+    env_file:
+      - .env.prod
+
+  init:
+    image: ${BACKEND_IMAGE:-url-shortener-backend}:${IMAGE_TAG:-prod}
+    # Запрещает скачивать образ из удаленного реестра,
+    # обязывает использовать только локальный образ на хосте.
+    # Образ собирает / скачивает сервис backend.
+    pull_policy: never
+    restart: "no"
+    command: alembic upgrade head
+    env_file:
+      - .env.prod
+    networks:
+      - url_shortener_network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: prod-image
+    image: ${BACKEND_IMAGE:-url-shortener-backend}:${IMAGE_TAG:-prod}
+    # --proxy-headers - брать IP клиента из X-Forwarded-For
+    # --forwarded-allow-ips="*" - доверять этому заголовку от любого адреса, безопасно при Nginx
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips="*"
+    env_file:
+      - .env.prod
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  nginx:
+    build: ./nginx
+    image: ${NGINX_IMAGE:-url-shortener-nginx}:${IMAGE_TAG:-prod}
+    restart: unless-stopped
+    networks:
+      - url_shortener_network
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
