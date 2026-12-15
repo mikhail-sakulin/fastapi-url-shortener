@@ -1,0 +1,72 @@
+# Окружение для тестов. Запускается как самостоятельный файл.
+#
+# Поднять PostgreSQL и Redis для запуска тестов с хоста (дальнейший запуск тестов из директории backend):
+# docker compose -p url-shortener-test -f docker-compose.test.yaml --env-file .env.test up -d --wait
+#
+# Запуск тестов в контейнере с выводом результатов в терминал:
+# docker compose -p url-shortener-test -f docker-compose.test.yaml --env-file .env.test run --rm backend-tests
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    env_file:
+      - .env.test
+    # Указанная папка монтируется в ОП, не сохраняется
+    tmpfs:
+      - /var/lib/postgresql
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5436}:5432"
+    networks:
+      - url_shortener_test_network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6381}:6379"
+    networks:
+      - url_shortener_test_network
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  backend-tests:
+    # Сервис тестов не стартует при простом запуске "up", только при
+    # явном "... run --rm backend-tests" или "... --profile run-tests up".
+    profiles: [ "run-tests" ]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: dev-image
+    image: ${BACKEND_IMAGE:-url-shortener-backend}:${IMAGE_TAG:-dev}
+    command: pytest
+    env_file:
+      - .env.test
+    environment:
+      # Переопределение переменных окружения
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    volumes:
+      - ./backend:/app
+    networks:
+      - url_shortener_test_network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+networks:
+  url_shortener_test_network:
+    driver: bridge
