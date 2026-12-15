@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import final
 
 from app.application.exceptions import ShortUrlNotFoundError
+from app.application.interfaces.cache import ShortUrlCacheProtocol
 from app.application.interfaces.uow import UnitOfWorkProtocol
 from app.domain.services.slug_codec import SlugCodec
 from app.domain.value_objects.original_url import OriginalUrl
@@ -17,10 +18,12 @@ class ResolveShortUrlUseCase:
     Поля экземпляров:
         uow: UnitOfWorkProtocol - Unit of Work для работы с БД
         slug_codec: SlugCodec - доменный сервис преобразования id <-> slug
+        cache: ShortUrlCacheProtocol - кеш original URL по id
     """
 
     uow: UnitOfWorkProtocol
     slug_codec: SlugCodec
+    cache: ShortUrlCacheProtocol
 
     async def __call__(self, raw_slug: str) -> OriginalUrl:
         """
@@ -35,6 +38,11 @@ class ResolveShortUrlUseCase:
 
         short_url_id = self.slug_codec.decode(slug)
 
+        # Кеш не вызывает исключений, отсутствие кеша или ошибка Redis вернут None
+        cached_original_url = await self.cache.get_original_url(short_url_id)
+        if cached_original_url is not None:
+            return cached_original_url
+
         async with self.uow:
             # При SELECT коммит await self.uow.commit() не нужен,
             # транзакция завершится rollback-ом.
@@ -43,5 +51,8 @@ class ResolveShortUrlUseCase:
 
         if short_url is None:
             raise ShortUrlNotFoundError("short URL не найден")
+
+        # Запись original URL в кеш
+        await self.cache.set_original_url(short_url_id, short_url.original_url)
 
         return short_url.original_url
