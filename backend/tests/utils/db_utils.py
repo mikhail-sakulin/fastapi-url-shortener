@@ -8,9 +8,9 @@ from sqlalchemy import URL, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 
-# backend/tests/db_utils.py -> backend/tests (parents[0]) -> backend (parents[1]).
+# backend/tests/utils/db_utils.py -> backend/tests/utils (parents[0]) -> ... -> backend (parents[2])
 # Alembic запускается из backend, там лежит alembic.ini.
-BACKEND_DIR = Path(__file__).resolve().parents[1]
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 # Регулярка для валидации имени БД (защита от SQL-инъекций), так как оно вставляется в
 # SQL напрямую, без передачи отдельным параметром.

@@ -1,17 +1,23 @@
 from collections.abc import AsyncIterator
 
 import pytest
+from redis.asyncio import Redis
 from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.config import get_settings
 from app.domain.services.slug_codec import SlugCodec
 from app.infrastructure.db.session import create_app_async_engine
-from tests.db_utils import check_is_test_db_name, execute_admin_sql, run_migrations
+from app.infrastructure.redis.client import create_redis_client
+from tests.utils.db_utils import check_is_test_db_name, execute_admin_sql, run_migrations
+from tests.utils.redis_utils import redis_db_for_worker
 
 
-# Ключ только для тестов, должен быть не короче 16 байт
+# Ключ для slug только для тестов, должен быть не короче 16 байт
 TEST_SLUG_KEY = b"test-key-0123456789"
+
+# В Redis по умолчанию 16 логических БД, номера 0...15
+_REDIS_DB_COUNT = 16
 
 
 @pytest.fixture(scope="session")
@@ -92,3 +98,34 @@ async def session_factory(engine: AsyncEngine) -> AsyncIterator[async_sessionmak
 def slug_codec() -> SlugCodec:
     """Кодек с тестовым ключом."""
     return SlugCodec(TEST_SLUG_KEY)
+
+
+@pytest.fixture(scope="session")
+async def redis_client(worker_id: str) -> AsyncIterator[Redis]:
+    """
+    Клиент Redis для тестов, один свой для каждого процесс.
+
+    Каждый воркер xdist работает со своей логической БД Redis.
+    """
+    # Создается копия объекта с настройками с измененным полем
+    settings = get_settings().redis.model_copy(update={"db": redis_db_for_worker(worker_id)})
+    client = create_redis_client(settings)
+    try:
+        yield client
+    finally:
+        await client.aclose()
+
+
+@pytest.fixture
+async def clean_redis_client(redis_client: Redis) -> AsyncIterator[Redis]:
+    """
+    Клиент Redis с очисткой до и после теста, откатов транзакций, как в БД, в Redis нет.
+
+    Команды в транзакции в Redis выполняются изолированно - подряд без пауз,
+    другой клиент не может вклиниться. Но при ошибке отката выполнившихся команд нет.
+    Атомарность для изолированности есть, но атомарности для отката изменений нет.
+    Параллельного выполнения транзакций в Redis нет.
+    """
+    await redis_client.flushdb()
+    yield redis_client
+    await redis_client.flushdb()
