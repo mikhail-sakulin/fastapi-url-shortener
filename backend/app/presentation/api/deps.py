@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
+from app.application.interfaces.cache import ShortUrlCacheProtocol
 from app.application.interfaces.uow import UnitOfWorkProtocol
 from app.application.use_cases.create_short_url import CreateShortUrlUseCase
 from app.application.use_cases.resolve_short_url import ResolveShortUrlUseCase
@@ -25,6 +26,12 @@ def get_client_ip(request: Request) -> str:
     return request.client.host if request.client else "None"
 
 
+def get_short_url_cache(request: Request) -> ShortUrlCacheProtocol:
+    """Возвращает кеш short URL, созданный в lifespan."""
+    cache: ShortUrlCacheProtocol = request.app.state.short_url_cache
+    return cache
+
+
 def get_create_short_url_use_case(
     uow: Annotated[UnitOfWorkProtocol, Depends(get_uow)],
     slug_codec: Annotated[SlugCodec, Depends(get_slug_codec)],
@@ -36,6 +43,7 @@ def get_create_short_url_use_case(
 def get_resolve_short_url_use_case(
     uow: Annotated[UnitOfWorkProtocol, Depends(get_uow)],
     slug_codec: Annotated[SlugCodec, Depends(get_slug_codec)],
+    cache: Annotated[ShortUrlCacheProtocol, Depends(get_short_url_cache)],
 ) -> ResolveShortUrlUseCase:
     """Возвращает use case получения original URL по slug."""
-    return ResolveShortUrlUseCase(uow=uow, slug_codec=slug_codec)
+    return ResolveShortUrlUseCase(uow=uow, slug_codec=slug_codec, cache=cache)

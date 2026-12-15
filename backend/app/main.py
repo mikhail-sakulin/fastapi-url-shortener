@@ -6,6 +6,8 @@ from fastapi import FastAPI, status
 from app.config import get_settings
 from app.domain.services.slug_codec import SlugCodec
 from app.infrastructure.db.session import create_app_async_engine, create_session_factory
+from app.infrastructure.redis.cache import RedisShortUrlCache
+from app.infrastructure.redis.client import create_redis_client
 from app.presentation.api.error_handlers import register_error_handlers
 from app.presentation.api.openapi import (
     API_DESCRIPTION,
@@ -25,12 +27,16 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
 
     engine = create_app_async_engine(settings.database.url)
+    redis_client = create_redis_client(settings.redis)
+
     application.state.session_factory = create_session_factory(engine)
+    application.state.short_url_cache = RedisShortUrlCache(redis_client)
     application.state.slug_codec = SlugCodec(settings.slug.secret_key.get_secret_value().encode())
 
     yield
 
-    # Закрывает соединения пула при остановке приложения.
+    # Закрываются соединения пулов при остановке приложения.
+    await redis_client.aclose()
     await engine.dispose()
 
 
