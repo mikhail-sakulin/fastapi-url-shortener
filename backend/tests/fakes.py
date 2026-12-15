@@ -3,6 +3,7 @@ from types import TracebackType
 from typing import Self
 
 from app.domain.entities.short_url import ShortUrl
+from app.domain.value_objects.original_url import OriginalUrl
 
 
 class FakeShortUrlRepository:
@@ -82,3 +83,21 @@ class FakeUnitOfWork:
         if not self._in_context:
             raise RuntimeError("commit() можно вызывать только внутри блока async with")
         self.short_urls.commit()
+
+
+class FakeShortUrlCache:
+    """
+    Fake кеша short URL в ОП, реализует ShortUrlCacheProtocol.
+
+    Поля экземпляров:
+        storage: dict[int, OriginalUrl] - содержимое кеша, id -> original URL
+    """
+
+    def __init__(self) -> None:
+        self.storage: dict[int, OriginalUrl] = {}
+
+    async def get_original_url(self, short_url_id: int) -> OriginalUrl | None:
+        return self.storage.get(short_url_id)
+
+    async def set_original_url(self, short_url_id: int, original_url: OriginalUrl) -> None:
+        self.storage[short_url_id] = original_url
