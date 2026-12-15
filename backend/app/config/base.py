@@ -8,7 +8,7 @@ class EnvSettings(BaseSettings):
     model_config = SettingsConfigDict(
         # Отсутствующий файл игнорируется, в контейнере переменные окружения задаются
         # Docker Compose.
-        env_file="../.env.dev",
+        env_file="../.env.test",
         env_file_encoding="utf-8",
         # При "ignore" переменные других настроек, не описанные в классе настроек,
         # не вызывают исключения.
