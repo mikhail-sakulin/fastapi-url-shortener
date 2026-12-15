@@ -12,49 +12,49 @@ services:
       timeout: 5s
       retries: 5
 
-#  redis:
-#    image: redis:8-alpine
-#    restart: unless-stopped
-#    # --appendonly yes - включает AOF (Append-Only File), журнал команд записи.
-#    #   Команды записи дописываются в конец файла на диске, сохранение раз в секунду, аналог WAL из PostgreSQL.
-#    #   По умолчанию RDB (Redis Database), данные сохраняются раз в N минут,
-#    #   просто актуальный слепок данных из ОП, файл перезаписывается.
-#    # --appendfsync everysec - журнал команд записи сбрасывается на диск раз в секунду,
-#    #   значение по умолчанию.
-#    # --maxmemory 64mb - лимит памяти под данные, без него потребление растет до лимитов сервера.
-#    # --maxmemory-policy volatile-lfu - что делать при достижении лимита выделенной ОП. Вытесняются
-#    #   только ключи с TTL (только кеш, счетчики кликов без TTL), первые те, кто реже используется.
-#    #   Используется LFU (Least Frequently Used): первыми удаляются самые редко запрашиваемые ключи,
-#    #   считается частота обращений (при LRU удалялись бы те, к которым дольше всего не обращались).
-#    #   Если не будет ключей с TTL, а выделенная ОП закончится, то будет ошибка при записи.
-#    #   Параметры LFU (lfu-log-factor 10 и lfu-decay-time 1) остаются по умолчанию.
-#    #   lfu-log-factor 10 - делает счетчик логарифмическим, при больших запросах рейтинг ключа растет медленно,
-#    #   lfu-decay-time 1 - рейтинг постепенно остывает (счетчик уменьшается на 1 в минуту при отсутствии
-#    #   обращений к ключу), старые популярные ключи не будут висеть.
-#    # --requirepass - задает пароль для подключения к серверу Redis. Без пароля любой контейнер в Docker сети
-#    #   сможет подключиться к Redis.
-#    command: >
-#      redis-server
-#      --appendonly yes
-#      --appendfsync everysec
-#      --maxmemory 64mb
-#      --maxmemory-policy volatile-lfu
-#      --requirepass ${REDIS_PASSWORD}
-#    environment:
-#      # Переменная окружения, которую читает только redis-cli. Она сама передает пароль, не требует
-#      # ручного ввода, из-за нее healthcheck не передает пароль через аргумент "-a" (было бы предупреждение
-#      # о небезопасной передаче пароля).
-#      REDISCLI_AUTH: ${REDIS_PASSWORD}
-#    volumes:
-#      - redis-data:/data
-#    networks:
-#      - url_shortener_network
-#    healthcheck:
-#      test: [ "CMD", "redis-cli", "ping" ]
-#      interval: 5s
-#      timeout: 3s
-#      retries: 5
-#
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # --appendonly yes - включает AOF (Append-Only File), журнал команд записи.
+    #   Команды записи дописываются в конец файла на диске, сохранение раз в секунду, аналог WAL из PostgreSQL.
+    #   По умолчанию RDB (Redis Database), данные сохраняются раз в N минут,
+    #   просто актуальный слепок данных из ОП, файл перезаписывается.
+    # --appendfsync everysec - журнал команд записи сбрасывается на диск раз в секунду,
+    #   значение по умолчанию.
+    # --maxmemory 64mb - лимит памяти под данные, без него потребление растет до лимитов сервера.
+    # --maxmemory-policy volatile-lfu - что делать при достижении лимита выделенной ОП. Вытесняются
+    #   только ключи с TTL (только кеш, счетчики кликов без TTL), первые те, кто реже используется.
+    #   Используется LFU (Least Frequently Used): первыми удаляются самые редко запрашиваемые ключи,
+    #   считается частота обращений (при LRU удалялись бы те, к которым дольше всего не обращались).
+    #   Если не будет ключей с TTL, а выделенная ОП закончится, то будет ошибка при записи.
+    #   Параметры LFU (lfu-log-factor 10 и lfu-decay-time 1) остаются по умолчанию.
+    #   lfu-log-factor 10 - делает счетчик логарифмическим, при больших запросах рейтинг ключа растет медленно,
+    #   lfu-decay-time 1 - рейтинг постепенно остывает (счетчик уменьшается на 1 в минуту при отсутствии
+    #   обращений к ключу), старые популярные ключи не будут висеть.
+    # --requirepass - задает пароль для подключения к серверу Redis. Без пароля любой контейнер в Docker сети
+    #   сможет подключиться к Redis.
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 64mb
+      --maxmemory-policy volatile-lfu
+      --requirepass ${REDIS_PASSWORD}
+    environment:
+      # Переменная окружения, которую читает только redis-cli. Она сама передает пароль, не требует
+      # ручного ввода, из-за нее healthcheck не передает пароль через аргумент "-a" (было бы предупреждение
+      # о небезопасной передаче пароля).
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    networks:
+      - url_shortener_network
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   backend:
     restart: unless-stopped
     networks:
@@ -71,4 +71,4 @@ networks:
 
 volumes:
   postgres-data:
-#  redis-data:
+  redis-data:
