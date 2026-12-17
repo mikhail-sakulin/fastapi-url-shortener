@@ -1,6 +1,7 @@
 import pytest
 
 from app.application.exceptions import ShortUrlNotFoundError
+from app.application.services.max_id_tracker import MaxIdTracker
 from app.application.use_cases.create_short_url import CreateShortUrlUseCase
 from app.application.use_cases.resolve_short_url import ResolveShortUrlUseCase
 from app.domain.exceptions import InvalidSlugError
@@ -117,3 +118,52 @@ class TestResolveShortUrlCache:
             await resolve_short_url_use_case(slug_vo.value)
 
         assert cache.storage == {}
+
+
+class TestResolveShortUrlMaxIdFilter:
+    """Проверка работы use case с MaxIdTracker."""
+
+    async def test_id_above_limit_is_rejected_without_db_and_cache(
+        self,
+        resolve_short_url_use_case: ResolveShortUrlUseCase,
+        max_id_tracker: MaxIdTracker,
+        uow: FakeUnitOfWork,
+        cache: FakeShortUrlCache,
+        slug_codec: SlugCodec,
+    ) -> None:
+        """id short URL больше max_id + max_id_buffer отклоняется до обращения к кешу и к БД."""
+        # Для пустой таблицы max_id = 0, допустимы id до ._max_id_buffer
+        await max_id_tracker.refresh()
+        entered_before = uow.entered_count
+
+        # id больше допустимого вызывает исключение
+        slug_vo = slug_codec.encode(MaxIdTracker.MAX_ID_BUFFER + 1)
+        with pytest.raises(ShortUrlNotFoundError):
+            await resolve_short_url_use_case(slug_vo.value)
+
+        # refresh заходил в uow, сравнивается со значением до вызова
+        # не было обращений в БД
+        assert uow.entered_count == entered_before
+        # не было обращений в кеш
+        assert cache.storage == {}
+
+    async def test_id_within_limit_goes_to_db(
+        self,
+        resolve_short_url_use_case: ResolveShortUrlUseCase,
+        max_id_tracker: MaxIdTracker,
+        uow: FakeUnitOfWork,
+        slug_codec: SlugCodec,
+    ) -> None:
+        """
+        Для id short URL больше max_id, но меньше max_id + max_id_buffer выполняется запрос в БД,
+        но записи не находится.
+        """
+        await max_id_tracker.refresh()
+        entered_before = uow.entered_count
+
+        # Максимальный id с учетом buffer проходит проверку, но не находится в БД
+        slug_vo = slug_codec.encode(MaxIdTracker.MAX_ID_BUFFER)
+        with pytest.raises(ShortUrlNotFoundError):
+            await resolve_short_url_use_case(slug_vo.value)
+
+        assert uow.entered_count == entered_before + 1

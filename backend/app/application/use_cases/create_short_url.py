@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import final
 
 from app.application.interfaces.uow import UnitOfWorkProtocol
+from app.application.services.max_id_tracker import MaxIdTracker
 from app.domain.entities.short_url import ShortUrl
 from app.domain.services.slug_codec import SlugCodec
 from app.domain.value_objects.original_url import OriginalUrl
@@ -17,10 +18,13 @@ class CreateShortUrlUseCase:
     Поля экземпляров:
         uow: UnitOfWorkProtocol - Unit of Work для работы с БД
         slug_codec: SlugCodec - доменный сервис преобразования id <-> slug
+        max_id_tracker: MaxIdTracker - фильтр заведомо несуществующих id, позволяет задать
+                                       новый max_id при создании
     """
 
     uow: UnitOfWorkProtocol
     slug_codec: SlugCodec
+    max_id_tracker: MaxIdTracker
 
     async def __call__(self, raw_original_url: str, client_ip: str) -> Slug:
         """
@@ -42,5 +46,8 @@ class CreateShortUrlUseCase:
             slug = self.slug_codec.encode(new_id)
 
             await self.uow.commit()
+
+        # Обновляется max_id в max_id_tracker после успешного создания short URL
+        self.max_id_tracker.update_to_max(new_id)
 
         return slug

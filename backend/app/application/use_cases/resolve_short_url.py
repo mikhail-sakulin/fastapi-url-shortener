@@ -4,6 +4,7 @@ from typing import final
 from app.application.exceptions import ShortUrlNotFoundError
 from app.application.interfaces.cache import ShortUrlCacheProtocol
 from app.application.interfaces.uow import UnitOfWorkProtocol
+from app.application.services.max_id_tracker import MaxIdTracker
 from app.domain.services.slug_codec import SlugCodec
 from app.domain.value_objects.original_url import OriginalUrl
 from app.domain.value_objects.slug import Slug
@@ -19,11 +20,13 @@ class ResolveShortUrlUseCase:
         uow: UnitOfWorkProtocol - Unit of Work для работы с БД
         slug_codec: SlugCodec - доменный сервис преобразования id <-> slug
         cache: ShortUrlCacheProtocol - кеш original URL по id
+        max_id_tracker: MaxIdTracker - фильтр заведомо несуществующих id
     """
 
     uow: UnitOfWorkProtocol
     slug_codec: SlugCodec
     cache: ShortUrlCacheProtocol
+    max_id_tracker: MaxIdTracker
 
     async def __call__(self, raw_slug: str) -> OriginalUrl:
         """
@@ -37,6 +40,10 @@ class ResolveShortUrlUseCase:
         slug = Slug(raw_slug)
 
         short_url_id = self.slug_codec.decode(slug)
+
+        # Заведомо несуществующий id отсеивается без обращения к кешу и БД
+        if not self.max_id_tracker.can_exist(short_url_id):
+            raise ShortUrlNotFoundError("short URL не найден")
 
         # Кеш не вызывает исключений, отсутствие кеша или ошибка Redis вернут None
         cached_original_url = await self.cache.get_original_url(short_url_id)
