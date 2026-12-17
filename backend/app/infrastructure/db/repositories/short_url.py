@@ -1,5 +1,6 @@
 from typing import final
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities.short_url import ShortUrl
@@ -25,3 +26,10 @@ class ShortUrlRepository:
         """Возвращает ссылку по id или None, если такой записи нет."""
         model: ShortUrlModel | None = await self._session.get(ShortUrlModel, short_url_id)
         return to_entity(model) if model is not None else None
+
+    async def get_max_id(self) -> int | None:
+        """Возвращает максимальный id или None, если записей нет."""
+        stmt = select(func.max(ShortUrlModel.id))
+        result = await self._session.execute(stmt)
+        max_id: int | None = result.scalar_one()
+        return max_id

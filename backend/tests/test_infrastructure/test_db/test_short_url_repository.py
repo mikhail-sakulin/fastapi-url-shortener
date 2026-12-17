@@ -33,3 +33,23 @@ class TestShortUrlRepository:
         """Для несуществующего id возвращается None."""
         async with session_factory() as session:
             assert await ShortUrlRepository(session).get_by_id(100) is None
+
+    async def test_get_max_id_returns_largest_id(
+        self, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        """Возвращается наибольший id среди записей."""
+        async with session_factory() as session:
+            repository = ShortUrlRepository(session)
+            await repository.add(_make_short_url())
+            last_id = await repository.add(_make_short_url())
+            await session.commit()
+
+        async with session_factory() as session:
+            assert await ShortUrlRepository(session).get_max_id() == last_id
+
+    async def test_get_max_id_returns_none_for_empty_table(
+        self, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        """Для пустой таблицы возвращается None."""
+        async with session_factory() as session:
+            assert await ShortUrlRepository(session).get_max_id() is None

@@ -44,6 +44,13 @@ class FakeShortUrlRepository:
         """Откатывает записи текущей транзакции."""
         self._pending.clear()
 
+    async def get_max_id(self) -> int | None:
+        """
+        Возвращает максимальный id среди закоммиченных записей и записей из текущей транзакции.
+        """
+        ids = [*self.committed, *self._pending]
+        return max(ids) if ids else None
+
 
 class FakeUnitOfWork:
     """

@@ -17,3 +17,7 @@ class ShortUrlRepositoryProtocol(Protocol):
     async def get_by_id(self, short_url_id: int) -> ShortUrl | None:
         """Возвращает short URL по id или None, если такой записи нет."""
         ...
+
+    async def get_max_id(self) -> int | None:
+        """Возвращает максимальны id среди short URL или None, если записей нет."""
+        ...
