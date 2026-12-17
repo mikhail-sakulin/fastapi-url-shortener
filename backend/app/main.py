@@ -1,5 +1,9 @@
+import asyncio
+import contextlib
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Final
 
 from fastapi import FastAPI, status
 
@@ -19,6 +23,13 @@ from app.presentation.api.openapi import (
 )
 from app.presentation.api.redirect import router as redirect_router
 from app.presentation.api.v1.router import router as v1_router
+from app.application.services.max_id_tracker import MaxIdTracker
+from app.infrastructure.background import run_periodically
+from app.infrastructure.db.uow import SqlAlchemyUnitOfWork
+
+
+# Как часто обновляется max_id short URL в памяти процесса
+MAX_ID_REFRESH_INTERVAL_SECONDS: Final[int] = 30
 
 
 @asynccontextmanager
@@ -28,12 +39,34 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
     engine = create_app_async_engine(settings.database.url)
     redis_client = create_redis_client(settings.redis)
+    session_factory = create_session_factory(engine)
+    max_id_tracker = MaxIdTracker(uow_factory=lambda: SqlAlchemyUnitOfWork(session_factory))
 
-    application.state.session_factory = create_session_factory(engine)
+    application.state.session_factory = session_factory
     application.state.short_url_cache = RedisShortUrlCache(redis_client)
     application.state.slug_codec = SlugCodec(settings.slug.secret_key.get_secret_value().encode())
+    application.state.max_id_tracker = max_id_tracker
+
+    refresh_max_id_task = asyncio.create_task(
+        run_periodically(
+            max_id_tracker.refresh, MAX_ID_REFRESH_INTERVAL_SECONDS, name="max_id_refresh"
+        )
+    )
 
     yield
+
+    # Фоновая задача использует БД, поэтому она останавливается перед закрытием пула соединений с БД
+    # .cancel() отправляет команду остановки таски, но не ждет остановки задачи.
+    refresh_max_id_task.cancel()
+    # Ожидание завершение таски. .suppress() ловит и игнорирует указанные исключения. Аналог:
+    #
+    # try:
+    #     await refresh_max_id_task
+    # except asyncio.CancelledError:
+    #     pass
+    #
+    with contextlib.suppress(asyncio.CancelledError):
+        await  refresh_max_id_task
 
     # Закрываются соединения пулов при остановке приложения.
     await redis_client.aclose()

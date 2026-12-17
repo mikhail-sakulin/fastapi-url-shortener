@@ -8,6 +8,7 @@ from app.application.use_cases.create_short_url import CreateShortUrlUseCase
 from app.application.use_cases.resolve_short_url import ResolveShortUrlUseCase
 from app.domain.services.slug_codec import SlugCodec
 from app.infrastructure.db.uow import SqlAlchemyUnitOfWork
+from app.application.services.max_id_tracker import MaxIdTracker
 
 
 def get_uow(request: Request) -> UnitOfWorkProtocol:
@@ -32,18 +33,26 @@ def get_short_url_cache(request: Request) -> ShortUrlCacheProtocol:
     return cache
 
 
+def get_max_id_tracker(request: Request) -> MaxIdTracker:
+    """Возвращает трекер max id short URL, созданный в lifespan."""
+    max_id_tracker: MaxIdTracker = request.app.state.max_id_tracker
+    return max_id_tracker
+
+
 def get_create_short_url_use_case(
     uow: Annotated[UnitOfWorkProtocol, Depends(get_uow)],
     slug_codec: Annotated[SlugCodec, Depends(get_slug_codec)],
+    max_id_tracker: Annotated[MaxIdTracker, Depends(get_max_id_tracker)]
 ) -> CreateShortUrlUseCase:
     """Возвращает use case создания ссылки."""
-    return CreateShortUrlUseCase(uow=uow, slug_codec=slug_codec)
+    return CreateShortUrlUseCase(uow=uow, slug_codec=slug_codec, max_id_tracker=max_id_tracker)
 
 
 def get_resolve_short_url_use_case(
     uow: Annotated[UnitOfWorkProtocol, Depends(get_uow)],
     slug_codec: Annotated[SlugCodec, Depends(get_slug_codec)],
     cache: Annotated[ShortUrlCacheProtocol, Depends(get_short_url_cache)],
+    max_id_tracker: Annotated[MaxIdTracker, Depends(get_max_id_tracker)]
 ) -> ResolveShortUrlUseCase:
     """Возвращает use case получения original URL по slug."""
-    return ResolveShortUrlUseCase(uow=uow, slug_codec=slug_codec, cache=cache)
+    return ResolveShortUrlUseCase(uow=uow, slug_codec=slug_codec, cache=cache, max_id_tracker=max_id_tracker)
