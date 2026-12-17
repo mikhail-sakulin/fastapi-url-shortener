@@ -13,7 +13,12 @@ from app.domain.services.slug_codec import SlugCodec
 from app.infrastructure.db.uow import SqlAlchemyUnitOfWork
 from app.infrastructure.redis.cache import RedisShortUrlCache
 from app.main import create_app
-from app.presentation.api.deps import get_short_url_cache, get_slug_codec, get_uow, get_max_id_tracker
+from app.presentation.api.deps import (
+    get_max_id_tracker,
+    get_short_url_cache,
+    get_slug_codec,
+    get_uow,
+)
 
 
 @pytest.fixture
@@ -39,7 +44,9 @@ def application(
     def override_get_short_url_cache() -> ShortUrlCacheProtocol:
         return RedisShortUrlCache(clean_redis_client)
 
-    max_id_tracker = MaxIdTracker(uow_factory=lambda: SqlAlchemyUnitOfWork(session_factory=session_factory))
+    max_id_tracker = MaxIdTracker(
+        uow_factory=lambda: SqlAlchemyUnitOfWork(session_factory=session_factory)
+    )
 
     def override_get_max_id_tracker() -> MaxIdTracker:
         return max_id_tracker

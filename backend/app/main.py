@@ -1,15 +1,17 @@
 import asyncio
 import contextlib
-
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Final
 
 from fastapi import FastAPI, status
 
+from app.application.services.max_id_tracker import MaxIdTracker
 from app.config import get_settings
 from app.domain.services.slug_codec import SlugCodec
+from app.infrastructure.background import run_periodically
 from app.infrastructure.db.session import create_app_async_engine, create_session_factory
+from app.infrastructure.db.uow import SqlAlchemyUnitOfWork
 from app.infrastructure.redis.cache import RedisShortUrlCache
 from app.infrastructure.redis.client import create_redis_client
 from app.presentation.api.error_handlers import register_error_handlers
@@ -23,9 +25,6 @@ from app.presentation.api.openapi import (
 )
 from app.presentation.api.redirect import router as redirect_router
 from app.presentation.api.v1.router import router as v1_router
-from app.application.services.max_id_tracker import MaxIdTracker
-from app.infrastructure.background import run_periodically
-from app.infrastructure.db.uow import SqlAlchemyUnitOfWork
 
 
 # Как часто обновляется max_id short URL в памяти процесса
@@ -66,7 +65,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     #     pass
     #
     with contextlib.suppress(asyncio.CancelledError):
-        await  refresh_max_id_task
+        await refresh_max_id_task
 
     # Закрываются соединения пулов при остановке приложения.
     await redis_client.aclose()
