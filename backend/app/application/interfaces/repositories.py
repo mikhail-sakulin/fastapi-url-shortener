@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+from datetime import datetime
 from typing import Protocol
 
 from app.domain.entities.short_url import ShortUrl
@@ -19,5 +21,9 @@ class ShortUrlRepositoryProtocol(Protocol):
         ...
 
     async def get_max_id(self) -> int | None:
-        """Возвращает максимальны id среди short URL или None, если записей нет."""
+        """Возвращает максимальный id среди short URL или None, если записей нет."""
+        ...
+
+    async def add_clicks(self, deltas: Mapping[int, int], accessed_at: datetime) -> None:
+        """Прибавляет число переходов по short URL к числу в БД и задает last_accessed_at."""
         ...

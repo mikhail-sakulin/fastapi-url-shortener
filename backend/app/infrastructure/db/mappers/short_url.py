@@ -11,6 +11,7 @@ def to_entity(model: ShortUrlModel) -> ShortUrl:
         created_at=model.created_at,
         state_ip=model.state_ip,
         last_accessed_at=model.last_accessed_at,
+        clicks_count=model.clicks_count,
     )
 
 
@@ -22,4 +23,5 @@ def to_model(entity: ShortUrl) -> ShortUrlModel:
         created_at=entity.created_at,
         state_ip=entity.state_ip,
         last_accessed_at=entity.last_accessed_at,
+        clicks_count=entity.clicks_count,
     )

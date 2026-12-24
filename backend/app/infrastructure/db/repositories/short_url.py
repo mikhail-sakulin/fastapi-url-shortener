@@ -1,6 +1,8 @@
+from collections.abc import Mapping
+from datetime import datetime
 from typing import final
 
-from sqlalchemy import func, select
+from sqlalchemy import BigInteger, column, func, select, update, values
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities.short_url import ShortUrl
@@ -33,3 +35,33 @@ class ShortUrlRepository:
         result = await self._session.execute(stmt)
         max_id: int | None = result.scalar_one()
         return max_id
+
+    async def add_clicks(self, deltas: Mapping[int, int], accessed_at: datetime) -> None:
+        """Прибавляет число переходов по short URL к числу в БД и задает last_accessed_at."""
+        if not deltas:
+            return
+
+        # values() создает виртуальную таблицу из переданных данных:
+        # {10: 5, 25: 12} -> (VALUES (10, 5), (25, 12)) AS deltas (id, delta)
+        # В SQLAlchemy и PostgreSQL можно взаимодействовать как с таблицей, хранится в ОП.
+        deltas_table = values(
+            column("id", BigInteger),
+            column("delta", BigInteger),
+            name="deltas",
+        ).data(list(deltas.items()))
+
+        stmt = (
+            update(ShortUrlModel)
+            .where(ShortUrlModel.id == deltas_table.c.id)
+            .values(
+                # Прибавление на стороне БД
+                clicks_count=ShortUrlModel.clicks_count + deltas_table.c.delta,
+                last_accessed_at=accessed_at,
+            )
+            # Отключает синхронизацию ORM-сессии с БД после выполнения массового запроса,
+            # не будет лишнего SELECT после выполнения запроса для обновления данных в
+            # ORM-объектах. Действует только на текущий запрос.
+            .execution_options(synchronize_session=False)
+        )
+
+        await self._session.execute(stmt)
