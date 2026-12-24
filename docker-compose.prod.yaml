@@ -34,6 +34,15 @@ services:
       init:
         condition: service_completed_successfully
 
+  worker:
+    image: ${BACKEND_IMAGE:-url-shortener-backend}:${IMAGE_TAG:-prod}
+    pull_policy: never
+    env_file:
+      - .env.prod
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
   nginx:
     build: ./nginx
     image: ${NGINX_IMAGE:-url-shortener-nginx}:${IMAGE_TAG:-prod}

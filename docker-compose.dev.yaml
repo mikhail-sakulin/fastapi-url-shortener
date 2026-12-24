@@ -23,3 +23,11 @@ services:
     # host-gateway заменяется на IP хоста в локальной сети Docker)
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  worker:
+    image: ${BACKEND_IMAGE:-url-shortener-backend}:${IMAGE_TAG:-dev}
+    pull_policy: never
+    env_file:
+      - .env.dev
+    volumes:
+      - ./backend:/app
