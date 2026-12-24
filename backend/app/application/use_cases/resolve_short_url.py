@@ -3,6 +3,7 @@ from typing import final
 
 from app.application.exceptions import ShortUrlNotFoundError
 from app.application.interfaces.cache import ShortUrlCacheProtocol
+from app.application.interfaces.click_counter import ClickCounterProtocol
 from app.application.interfaces.uow import UnitOfWorkProtocol
 from app.application.services.max_id_tracker import MaxIdTracker
 from app.domain.services.slug_codec import SlugCodec
@@ -21,12 +22,14 @@ class ResolveShortUrlUseCase:
         slug_codec: SlugCodec - доменный сервис преобразования id <-> slug
         cache: ShortUrlCacheProtocol - кеш original URL по id
         max_id_tracker: MaxIdTracker - фильтр заведомо несуществующих id
+        click_counter: ClickCounterProtocol - счетчик переходов
     """
 
     uow: UnitOfWorkProtocol
     slug_codec: SlugCodec
     cache: ShortUrlCacheProtocol
     max_id_tracker: MaxIdTracker
+    click_counter: ClickCounterProtocol
 
     async def __call__(self, raw_slug: str) -> OriginalUrl:
         """
@@ -48,6 +51,9 @@ class ResolveShortUrlUseCase:
         # Кеш не вызывает исключений, отсутствие кеша или ошибка Redis вернут None
         cached_original_url = await self.cache.get_original_url(short_url_id)
         if cached_original_url is not None:
+            # Подсчет клика в кеше
+            await self.click_counter.increment(short_url_id)
+
             return cached_original_url
 
         async with self.uow:
@@ -61,5 +67,7 @@ class ResolveShortUrlUseCase:
 
         # Запись original URL в кеш
         await self.cache.set_original_url(short_url_id, short_url.original_url)
+        # Подсчет клика в кеше
+        await self.click_counter.increment(short_url_id)
 
         return short_url.original_url

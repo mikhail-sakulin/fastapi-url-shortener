@@ -7,7 +7,7 @@ from app.application.use_cases.resolve_short_url import ResolveShortUrlUseCase
 from app.domain.exceptions import InvalidSlugError
 from app.domain.services.slug_codec import SlugCodec
 from app.domain.value_objects.original_url import OriginalUrl
-from tests.fakes import FakeShortUrlCache, FakeUnitOfWork
+from tests.fakes import FakeClickCounter, FakeShortUrlCache, FakeUnitOfWork
 
 
 class TestResolveShortUrl:
@@ -132,7 +132,7 @@ class TestResolveShortUrlMaxIdFilter:
         slug_codec: SlugCodec,
     ) -> None:
         """id short URL больше max_id + max_id_buffer отклоняется до обращения к кешу и к БД."""
-        # Для пустой таблицы max_id = 0, допустимы id до ._max_id_buffer
+        # Для пустой таблицы max_id = 0, допустимы id до MAX_ID_BUFFER
         await max_id_tracker.refresh()
         entered_before = uow.entered_count
 
@@ -155,7 +155,7 @@ class TestResolveShortUrlMaxIdFilter:
         slug_codec: SlugCodec,
     ) -> None:
         """
-        Для id short URL больше max_id, но меньше max_id + max_id_buffer выполняется запрос в БД,
+        Для id short URL больше max_id, но не больше max_id + max_id_buffer выполняется запрос в БД,
         но записи не находится.
         """
         await max_id_tracker.refresh()
@@ -167,3 +167,39 @@ class TestResolveShortUrlMaxIdFilter:
             await resolve_short_url_use_case(slug_vo.value)
 
         assert uow.entered_count == entered_before + 1
+
+
+class TestResolveShortUrlClicks:
+    """Проверка работы use case со счетчиком кликов."""
+
+    async def test_click_counted_when_read_from_db(
+        self,
+        create_short_url_use_case: CreateShortUrlUseCase,
+        resolve_short_url_use_case: ResolveShortUrlUseCase,
+        click_counter: FakeClickCounter,
+        slug_codec: SlugCodec,
+    ) -> None:
+        """Переход по ссылке засчитывается, если она прочитана из БД."""
+        slug_vo = await create_short_url_use_case("https://example.com", "203.0.113.1")
+
+        await resolve_short_url_use_case(slug_vo.value)
+
+        assert click_counter.clicks == {slug_codec.decode(slug_vo): 1}
+
+    async def test_click_counted_when_read_from_cache(
+        self,
+        resolve_short_url_use_case: ResolveShortUrlUseCase,
+        cache: FakeShortUrlCache,
+        click_counter: FakeClickCounter,
+        slug_codec: SlugCodec,
+    ) -> None:
+        """Переход по ссылке засчитывается, если она прочитана из кеша."""
+        short_url_id = 5
+        # OriginalUrl заносится в кеш
+        cache.storage[short_url_id] = OriginalUrl("https://example.com")
+
+        # Читается из кеша дважды
+        await resolve_short_url_use_case(slug_codec.encode(short_url_id).value)
+        await resolve_short_url_use_case(slug_codec.encode(short_url_id).value)
+
+        assert click_counter.clicks == {short_url_id: 2}

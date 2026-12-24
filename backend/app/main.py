@@ -13,6 +13,7 @@ from app.infrastructure.background import run_periodically
 from app.infrastructure.db.session import create_app_async_engine, create_session_factory
 from app.infrastructure.db.uow import SqlAlchemyUnitOfWork
 from app.infrastructure.redis.cache import RedisShortUrlCache
+from app.infrastructure.redis.click_counter import RedisClickCounter
 from app.infrastructure.redis.client import create_redis_client
 from app.presentation.api.error_handlers import register_error_handlers
 from app.presentation.api.openapi import (
@@ -45,6 +46,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.short_url_cache = RedisShortUrlCache(redis_client)
     application.state.slug_codec = SlugCodec(settings.slug.secret_key.get_secret_value().encode())
     application.state.max_id_tracker = max_id_tracker
+    application.state.click_counter = RedisClickCounter(redis_client)
 
     refresh_max_id_task = asyncio.create_task(
         run_periodically(
@@ -56,7 +58,11 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
     # Фоновая задача использует БД, поэтому она останавливается перед закрытием пула соединений с БД
     # .cancel() отправляет команду остановки таски, но не ждет остановки задачи.
+    #
+    # Метод .cancel() ставит внутри задачи пометку: при следующем await в таске вызвать
+    # исключение asyncio.CancelledError.
     refresh_max_id_task.cancel()
+
     # Ожидание завершение таски. .suppress() ловит и игнорирует указанные исключения. Аналог:
     #
     # try:

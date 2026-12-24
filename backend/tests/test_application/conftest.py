@@ -5,9 +5,10 @@ import pytest
 from app.application.interfaces.uow import UnitOfWorkProtocol
 from app.application.services.max_id_tracker import MaxIdTracker
 from app.application.use_cases.create_short_url import CreateShortUrlUseCase
+from app.application.use_cases.flush_clicks import FlushClicksUseCase
 from app.application.use_cases.resolve_short_url import ResolveShortUrlUseCase
 from app.domain.services.slug_codec import SlugCodec
-from tests.fakes import FakeShortUrlCache, FakeUnitOfWork
+from tests.fakes import FakeClickCounter, FakePendingClicksStore, FakeShortUrlCache, FakeUnitOfWork
 
 
 @pytest.fixture
@@ -41,6 +42,18 @@ def max_id_tracker(uow_factory: Callable[[], UnitOfWorkProtocol]) -> MaxIdTracke
 
 
 @pytest.fixture
+def click_counter() -> FakeClickCounter:
+    """Возвращает fake счетчик кликов, реализующий ClickCounterProtocol."""
+    return FakeClickCounter()
+
+
+@pytest.fixture
+def pending_clicks() -> FakePendingClicksStore:
+    """Возвращает fake хранилище накопленных кликов, реализующее PendingClicksStoreProtocol."""
+    return FakePendingClicksStore()
+
+
+@pytest.fixture
 def create_short_url_use_case(
     uow: FakeUnitOfWork, slug_codec: SlugCodec, max_id_tracker: MaxIdTracker
 ) -> CreateShortUrlUseCase:
@@ -54,8 +67,21 @@ def resolve_short_url_use_case(
     slug_codec: SlugCodec,
     cache: FakeShortUrlCache,
     max_id_tracker: MaxIdTracker,
+    click_counter: FakeClickCounter,
 ) -> ResolveShortUrlUseCase:
     """Use case получения original URL на fake-зависимостях."""
     return ResolveShortUrlUseCase(
-        uow=uow, slug_codec=slug_codec, cache=cache, max_id_tracker=max_id_tracker
+        uow=uow,
+        slug_codec=slug_codec,
+        cache=cache,
+        max_id_tracker=max_id_tracker,
+        click_counter=click_counter,
     )
+
+
+@pytest.fixture
+def flush_clicks_use_case(
+    uow: FakeUnitOfWork, pending_clicks: FakePendingClicksStore
+) -> FlushClicksUseCase:
+    """Use case переноса кликов из хранилища в БД на fake-зависимостях."""
+    return FlushClicksUseCase(uow=uow, pending_clicks=pending_clicks)

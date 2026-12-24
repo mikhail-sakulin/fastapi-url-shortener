@@ -7,13 +7,16 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.application.interfaces.cache import ShortUrlCacheProtocol
+from app.application.interfaces.click_counter import ClickCounterProtocol
 from app.application.interfaces.uow import UnitOfWorkProtocol
 from app.application.services.max_id_tracker import MaxIdTracker
 from app.domain.services.slug_codec import SlugCodec
 from app.infrastructure.db.uow import SqlAlchemyUnitOfWork
 from app.infrastructure.redis.cache import RedisShortUrlCache
+from app.infrastructure.redis.click_counter import RedisClickCounter
 from app.main import create_app
 from app.presentation.api.deps import (
+    get_click_counter,
     get_max_id_tracker,
     get_short_url_cache,
     get_slug_codec,
@@ -51,10 +54,14 @@ def application(
     def override_get_max_id_tracker() -> MaxIdTracker:
         return max_id_tracker
 
+    def override_get_click_counter() -> ClickCounterProtocol:
+        return RedisClickCounter(clean_redis_client)
+
     application.dependency_overrides[get_uow] = override_get_uow
     application.dependency_overrides[get_slug_codec] = override_get_slug_codec
     application.dependency_overrides[get_short_url_cache] = override_get_short_url_cache
     application.dependency_overrides[get_max_id_tracker] = override_get_max_id_tracker
+    application.dependency_overrides[get_click_counter] = override_get_click_counter
 
     return application
 
