@@ -18,3 +18,18 @@ class InvalidSlugError(DomainError):
 @final
 class IdOutOfRangeError(DomainError):
     """Вызывается, если id short URL выходит за допустимый диапазон кодирования Фейстеля."""
+
+
+@final
+class InvalidEmailError(DomainError):
+    """Вызывается при невалидном email."""
+
+
+@final
+class InvalidUsernameError(DomainError):
+    """Вызывается при невалидном username."""
+
+
+@final
+class InvalidPasswordError(DomainError):
+    """Вызывается при невалидном password."""
