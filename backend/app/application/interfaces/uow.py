@@ -1,7 +1,10 @@
 from types import TracebackType
 from typing import Protocol, Self
 
-from app.application.interfaces.repositories import ShortUrlRepositoryProtocol
+from app.application.interfaces.repositories import (
+    ShortUrlRepositoryProtocol,
+    UserRepositoryProtocol,
+)
 
 
 class UnitOfWorkProtocol(Protocol):
@@ -24,6 +27,9 @@ class UnitOfWorkProtocol(Protocol):
     # FakeShortUrlRepository допустим.
     @property
     def short_urls(self) -> ShortUrlRepositoryProtocol: ...
+
+    @property
+    def users(self) -> UserRepositoryProtocol: ...
 
     async def __aenter__(self) -> Self:
         """Открывает транзакцию в БД."""

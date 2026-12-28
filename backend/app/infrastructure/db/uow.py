@@ -3,8 +3,12 @@ from typing import Self, final
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.application.interfaces.repositories import ShortUrlRepositoryProtocol
+from app.application.interfaces.repositories import (
+    ShortUrlRepositoryProtocol,
+    UserRepositoryProtocol,
+)
 from app.infrastructure.db.repositories.short_url import ShortUrlRepository
+from app.infrastructure.db.repositories.user import UserRepository
 
 
 @final
@@ -16,6 +20,7 @@ class SqlAlchemyUnitOfWork:
     """
 
     short_urls: ShortUrlRepositoryProtocol
+    users: UserRepositoryProtocol
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
@@ -26,6 +31,7 @@ class SqlAlchemyUnitOfWork:
         session = self._session_factory()
         self._session = session
         self.short_urls = ShortUrlRepository(session)
+        self.users = UserRepository(session)
         return self
 
     async def __aexit__(
