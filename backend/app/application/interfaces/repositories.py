@@ -3,6 +3,8 @@ from datetime import datetime
 from typing import Protocol
 
 from app.domain.entities.short_url import ShortUrl
+from app.domain.entities.user import User
+from app.domain.value_objects.email import Email
 
 
 class ShortUrlRepositoryProtocol(Protocol):
@@ -26,4 +28,27 @@ class ShortUrlRepositoryProtocol(Protocol):
 
     async def add_clicks(self, deltas: Mapping[int, int], accessed_at: datetime) -> None:
         """Прибавляет число переходов по short URL к числу в БД и задает last_accessed_at."""
+        ...
+
+
+class UserRepositoryProtocol(Protocol):
+    """Протокол репозитория пользователей."""
+
+    async def add(self, user: User) -> int:
+        """
+        Добавляет пользователя и возвращает его id.
+
+        Транзакцию не коммитит, коммит выполняет Unit of Work.
+
+        Raises:
+            EmailAlreadyExistsError: если email уже занят.
+        """
+        ...
+
+    async def get_by_id(self, user_id: int) -> User | None:
+        """Возвращает пользователя по id или None."""
+        ...
+
+    async def get_by_email(self, email: Email) -> User | None:
+        """Возвращает пользователя по email или None."""
         ...

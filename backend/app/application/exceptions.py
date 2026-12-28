@@ -8,3 +8,8 @@ class ApplicationError(Exception):
 @final
 class ShortUrlNotFoundError(ApplicationError):
     """Вызывается, если short URL не найден."""
+
+
+@final
+class EmailAlreadyExistsError(ApplicationError):
+    """Вызывается, если email уже занят другим неудаленным пользователем."""
