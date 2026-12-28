@@ -2,10 +2,17 @@ from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime
 from types import TracebackType
-from typing import Self
+from typing import Final, Self
 
+from app.application.exceptions import EmailAlreadyExistsError
 from app.domain.entities.short_url import ShortUrl
+from app.domain.entities.user import User
+from app.domain.value_objects.email import Email
 from app.domain.value_objects.original_url import OriginalUrl
+
+
+# Распространенные пароли, которые подходят по формату, но не проходят валидацию
+BLOCKED_PASSWORDS: Final[list[str]] = ["password123", "qwerty123"]
 
 
 class FakeShortUrlRepository:
@@ -33,9 +40,14 @@ class FakeShortUrlRepository:
 
     async def get_by_id(self, short_url_id: int) -> ShortUrl | None:
         """Возвращает запись по id."""
-        if short_url_id in self._pending:
-            return self._pending[short_url_id]
-        return self.committed.get(short_url_id)
+        # Используется replace - создается новый объект-датакласс, чтобы объект не
+        # менялся в fake репозитории, в настоящем репозитории новый объект создается каждый раз
+        # через функцию-маппер to_entity().
+        short_url = self._pending.get(short_url_id) or self.committed.get(short_url_id)
+        if short_url is None:
+            return None
+
+        return replace(short_url)
 
     def commit(self) -> None:
         """Фиксирует записи текущей транзакции."""
@@ -77,6 +89,7 @@ class FakeUnitOfWork:
 
     def __init__(self, first_id: int = 1) -> None:
         self.short_urls = FakeShortUrlRepository(first_id)
+        self.users = FakeUserRepository()
         self._entered_count = 0
         self._in_context = False
 
@@ -98,11 +111,13 @@ class FakeUnitOfWork:
     ) -> None:
         self._in_context = False
         self.short_urls.rollback()
+        self.users.rollback()
 
     async def commit(self) -> None:
         if not self._in_context:
             raise RuntimeError("commit() можно вызывать только внутри блока async with")
         self.short_urls.commit()
+        self.users.commit()
 
 
 class FakeShortUrlCache:
@@ -167,3 +182,70 @@ class FakePendingClicksStore:
 
     async def clear_taken_clicks(self) -> None:
         self.taken = None
+
+
+class FakeUserRepository:
+    """
+    Fake репозиторий пользователей в ОП, реализует UserRepositoryProtocol.
+
+    Поля экземпляров:
+        committed: dict[int, ShortUrl] - записи, закоммиченные транзакцией
+        _pending: dict[int, ShortUrl] - записи текущей незакоммиченной транзакции
+        _next_id: int - следующий id
+    """
+
+    def __init__(self) -> None:
+        self.committed: dict[int, User] = {}
+        self._pending: dict[int, User] = {}
+        self._next_id = 1
+
+    async def add(self, user: User) -> int:
+        # Имитация частичного уникального индекса
+        if await self.get_by_email(user.email) is not None:
+            raise EmailAlreadyExistsError("Email уже занят")
+
+        new_id = self._next_id
+        self._next_id += 1
+        self._pending[new_id] = replace(user, id=new_id)
+        return new_id
+
+    async def get_by_id(self, user_id: int) -> User | None:
+        user = self._pending.get(user_id) or self.committed.get(user_id)
+        if user is None or user.is_deleted:
+            return None
+        return replace(user)
+
+    async def get_by_email(self, email: Email) -> User | None:
+        for user in [*self.committed.values(), *self._pending.values()]:
+            if user.email == email and not user.is_deleted:
+                return replace(user)
+        return None
+
+    def commit(self) -> None:
+        self.committed.update(self._pending)
+        self._pending.clear()
+
+    def rollback(self) -> None:
+        self._pending.clear()
+
+
+class FakePasswordHasher:
+    """Fake хешера пароля, реализует PasswordHasherProtocol."""
+
+    HASH_PREFIX: Final[str] = "hashed:"
+
+    async def hash(self, password: str) -> str:
+        return f"{self.HASH_PREFIX}{password}"
+
+    async def verify_and_update(self, password: str, password_hash: str) -> tuple[bool, str | None]:
+        return password_hash == await self.hash(password), None
+
+
+class FakePasswordBlocklist:
+    """Fake списка запрещенных паролей, реализует PasswordBlocklistProtocol."""
+
+    def __init__(self, passwords: set[str]) -> None:
+        self._passwords = passwords
+
+    def is_blocked(self, password: str) -> bool:
+        return password.lower() in self._passwords

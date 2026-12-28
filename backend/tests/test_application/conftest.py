@@ -6,9 +6,18 @@ from app.application.interfaces.uow import UnitOfWorkProtocol
 from app.application.services.max_id_tracker import MaxIdTracker
 from app.application.use_cases.create_short_url import CreateShortUrlUseCase
 from app.application.use_cases.flush_clicks import FlushClicksUseCase
+from app.application.use_cases.register_user import RegisterUserUseCase
 from app.application.use_cases.resolve_short_url import ResolveShortUrlUseCase
 from app.domain.services.slug_codec import SlugCodec
-from tests.fakes import FakeClickCounter, FakePendingClicksStore, FakeShortUrlCache, FakeUnitOfWork
+from tests.fakes import (
+    BLOCKED_PASSWORDS,
+    FakeClickCounter,
+    FakePasswordBlocklist,
+    FakePasswordHasher,
+    FakePendingClicksStore,
+    FakeShortUrlCache,
+    FakeUnitOfWork,
+)
 
 
 @pytest.fixture
@@ -54,6 +63,11 @@ def pending_clicks() -> FakePendingClicksStore:
 
 
 @pytest.fixture
+def password_hasher() -> FakePasswordHasher:
+    return FakePasswordHasher()
+
+
+@pytest.fixture
 def create_short_url_use_case(
     uow: FakeUnitOfWork, slug_codec: SlugCodec, max_id_tracker: MaxIdTracker
 ) -> CreateShortUrlUseCase:
@@ -85,3 +99,13 @@ def flush_clicks_use_case(
 ) -> FlushClicksUseCase:
     """Use case переноса кликов из хранилища в БД на fake-зависимостях."""
     return FlushClicksUseCase(uow=uow, pending_clicks=pending_clicks)
+
+
+@pytest.fixture
+def register_user_use_case(uow: FakeUnitOfWork) -> RegisterUserUseCase:
+    """Use case регистрации на fake-зависимостях."""
+    return RegisterUserUseCase(
+        uow=uow,
+        password_hasher=FakePasswordHasher(),
+        password_blocklist=FakePasswordBlocklist({*BLOCKED_PASSWORDS}),
+    )
