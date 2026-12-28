@@ -10,7 +10,7 @@ from alembic import context
 from app.config import get_settings
 from app.infrastructure.db.base import Base
 
-from app.infrastructure.db.models import ShortUrlModel  # noqa: F401
+from app.infrastructure.db.models import ShortUrlModel, UserModel  # noqa: F401
 
 
 # Настройки из alembic.ini
