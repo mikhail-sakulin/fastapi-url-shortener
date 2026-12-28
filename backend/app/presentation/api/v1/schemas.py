@@ -1,6 +1,6 @@
 from typing import final
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
 from app.domain.value_objects.original_url import OriginalUrl
 from app.domain.value_objects.slug import Slug
@@ -32,3 +32,21 @@ class CreateShortUrlResponse(BaseModel):
         ),
         examples=["aB3x9Z"],
     )
+
+
+@final
+class RegisterUserRequest(BaseModel):
+    """Данные для регистрации пользователей."""
+
+    username: str = Field(title="Имя пользователя", examples=["new_user"])
+    email: str = Field(title="Email", examples=["user@example.com"])
+    password: SecretStr = Field(title="Пароль", examples=["strong-pass"])
+
+
+@final
+class RegisterUserResponse(BaseModel):
+    """Данные пользователя в ответе после регистрации."""
+
+    id: int
+    username: str
+    email: str

@@ -15,6 +15,8 @@ from app.infrastructure.db.uow import SqlAlchemyUnitOfWork
 from app.infrastructure.redis.cache import RedisShortUrlCache
 from app.infrastructure.redis.click_counter import RedisClickCounter
 from app.infrastructure.redis.client import create_redis_client
+from app.infrastructure.security.password_blocklist import FilePasswordBlocklist
+from app.infrastructure.security.password_hasher import Argon2PasswordHasher
 from app.presentation.api.error_handlers import register_error_handlers
 from app.presentation.api.openapi import (
     API_DESCRIPTION,
@@ -47,6 +49,8 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.slug_codec = SlugCodec(settings.slug.secret_key.get_secret_value().encode())
     application.state.max_id_tracker = max_id_tracker
     application.state.click_counter = RedisClickCounter(redis_client)
+    application.state.password_hasher = Argon2PasswordHasher()
+    application.state.password_blocklist = FilePasswordBlocklist()
 
     refresh_max_id_task = asyncio.create_task(
         run_periodically(

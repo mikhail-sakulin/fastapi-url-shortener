@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi.routing import APIRoute
 
+from app.domain.value_objects.username import Username
 from app.presentation.api.openapi_schemas import ErrorResponse
 
 
@@ -24,6 +25,10 @@ API_TAGS: list[dict[str, Any]] = [
             "Публичный переход по короткой ссылке. Находится вне версионирования API. "
             "Адрес вида `/<slug>`."
         ),
+    },
+    {
+        "name": "Auth",
+        "description": "Регистрация и аутентификация пользователей.",
     },
 ]
 
@@ -73,4 +78,36 @@ INTERNAL_ERROR_RESPONSE: dict[str, Any] = {
     "model": ErrorResponse,
     "description": "Внутренняя ошибка сервера.",
     "content": {"application/json": {"example": {"detail": "Внутренняя ошибка сервера"}}},
+}
+
+INVALID_USER_DATA_RESPONSE: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "Данные пользователя не прошли проверку.",
+    "content": {
+        "application/json": {
+            "examples": {
+                "username": {
+                    "summary": "Неверный username",
+                    "value": {
+                        "detail": f"username: от {Username.MIN_LENGTH} до {Username.MAX_LENGTH} "
+                        f"символов, только буквы, цифры и _"
+                    },
+                },
+                "email": {
+                    "summary": "Неверный email",
+                    "value": {"detail": "Неверный формат email"},
+                },
+                "common_password": {
+                    "summary": "Распространенный пароль",
+                    "value": {"detail": "Пароль слишком распространен"},
+                },
+            }
+        }
+    },
+}
+
+EMAIL_ALREADY_EXISTS_RESPONSE: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "Email уже занят другим пользователем.",
+    "content": {"application/json": {"example": {"detail": "Email уже занят"}}},
 }

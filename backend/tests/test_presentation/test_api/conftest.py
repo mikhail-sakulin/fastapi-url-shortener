@@ -18,10 +18,13 @@ from app.main import create_app
 from app.presentation.api.deps import (
     get_click_counter,
     get_max_id_tracker,
+    get_password_blocklist,
+    get_password_hasher,
     get_short_url_cache,
     get_slug_codec,
     get_uow,
 )
+from tests.fakes import BLOCKED_PASSWORDS, FakePasswordBlocklist, FakePasswordHasher
 
 
 @pytest.fixture
@@ -62,6 +65,10 @@ def application(
     application.dependency_overrides[get_short_url_cache] = override_get_short_url_cache
     application.dependency_overrides[get_max_id_tracker] = override_get_max_id_tracker
     application.dependency_overrides[get_click_counter] = override_get_click_counter
+    application.dependency_overrides[get_password_hasher] = FakePasswordHasher
+    application.dependency_overrides[get_password_blocklist] = lambda: FakePasswordBlocklist(
+        set(BLOCKED_PASSWORDS)
+    )
 
     return application
 
@@ -71,7 +78,14 @@ async def client(application: FastAPI) -> AsyncIterator[AsyncClient]:
     """HTTP-клиент, исключения приложения пробрасываются в тест."""
     # Запросы идут в приложение напрямую, без uvicorn и сетевого порта
     transport = ASGITransport(app=application)
+
     # base_url - условный адрес, чтобы в тестах писать только путь
+    #
+    # При использовании httpx.AsyncClient с ASGITransport новый поток и новый event loop не
+    # создаются, приложение app обрабатывает запрос в том же event loop, что и код,
+    # отправивший запрос app через клиент.
+    #
+    # Lifespan не запускается, он тестируется отдельно.
     async with AsyncClient(transport=transport, base_url="http://test") as http_client:
         yield http_client
 

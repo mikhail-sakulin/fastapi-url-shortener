@@ -1,8 +1,14 @@
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
-from app.application.exceptions import ShortUrlNotFoundError
-from app.domain.exceptions import InvalidOriginalUrlError, InvalidSlugError
+from app.application.exceptions import EmailAlreadyExistsError, ShortUrlNotFoundError
+from app.domain.exceptions import (
+    InvalidEmailError,
+    InvalidOriginalUrlError,
+    InvalidPasswordError,
+    InvalidSlugError,
+    InvalidUsernameError,
+)
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -37,4 +43,24 @@ def register_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             content={"detail": "Внутренняя ошибка сервера"},
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+    @app.exception_handler(InvalidUsernameError)
+    @app.exception_handler(InvalidEmailError)
+    @app.exception_handler(InvalidPasswordError)
+    async def invalid_user_data_handler(request: Request, exc: Exception) -> JSONResponse:
+        """Невалидные данные пользователя."""
+        return JSONResponse(
+            content={"detail": str(exc)},
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    @app.exception_handler(EmailAlreadyExistsError)
+    async def email_already_exists_handler(
+        request: Request, exc: EmailAlreadyExistsError
+    ) -> JSONResponse:
+        """Email занят, на него уже зарегистрирован пользователь."""
+        return JSONResponse(
+            content={"detail": str(exc)},
+            status_code=status.HTTP_409_CONFLICT,
         )
