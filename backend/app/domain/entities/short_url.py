@@ -10,7 +10,7 @@ def _datetime_now() -> datetime:
 
 
 @final
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclass(slots=True, kw_only=True)
 class ShortUrl:
     """
     Short URL. Slug не хранится в БД, а вычисляется по "id".
