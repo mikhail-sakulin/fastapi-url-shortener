@@ -3,8 +3,10 @@ from dataclasses import replace
 from datetime import datetime
 from types import TracebackType
 from typing import Final, Self
+from uuid import UUID
 
 from app.application.exceptions import EmailAlreadyExistsError
+from app.domain.entities.refresh_session import RefreshSession
 from app.domain.entities.short_url import ShortUrl
 from app.domain.entities.user import User
 from app.domain.value_objects.email import Email
@@ -90,6 +92,7 @@ class FakeUnitOfWork:
     def __init__(self, first_id: int = 1) -> None:
         self.short_urls = FakeShortUrlRepository(first_id)
         self.users = FakeUserRepository()
+        self.refresh_sessions = FakeRefreshSessionRepository()
         self._entered_count = 0
         self._in_context = False
 
@@ -249,3 +252,61 @@ class FakePasswordBlocklist:
 
     def is_blocked(self, password: str) -> bool:
         return password.lower() in self._passwords
+
+
+class FakeRefreshSessionRepository:
+    """Fake репозиторий refresh-сессий в ОП, реализует RefreshSessionRepositoryProtocol."""
+
+    def __init__(self) -> None:
+        self.committed: dict[UUID, RefreshSession] = {}
+        # Изменения текущей транзакции, None - запись удалена
+        self._pending: dict[UUID, RefreshSession | None] = {}
+
+    async def add(self, session: RefreshSession) -> None:
+        self._pending[session.id] = replace(session)
+
+    async def get_by_id(self, session_id: UUID) -> RefreshSession | None:
+        if session_id in self._pending:
+            session = self._pending[session_id]
+        else:
+            session = self.committed.get(session_id)
+
+        return replace(session) if session is not None else None
+
+    async def rotate(
+        self,
+        session_id: UUID,
+        old_jti: UUID,
+        new_jti: UUID,
+        used_at: datetime,
+        expires_at: datetime,
+    ) -> bool:
+        session = await self.get_by_id(session_id)
+        if session is None or session.current_jti != old_jti:
+            return False
+
+        self._pending[session_id] = replace(
+            session, current_jti=new_jti, last_used_at=used_at, expires_at=expires_at
+        )
+
+        return True
+
+    async def delete(self, session_id: UUID) -> None:
+        self._pending[session_id] = None
+
+    async def delete_by_user_id(self, user_id: int) -> None:
+        for session_id, session in {**self.committed, **self._pending}.items():
+            if session is not None and session.user_id == user_id:
+                self._pending[session_id] = None
+
+    def commit(self) -> None:
+        for session_id, session in self._pending.items():
+            if session is None:
+                self.committed.pop(session_id, None)
+            else:
+                self.committed[session_id] = session
+
+        self._pending.clear()
+
+    def rollback(self) -> None:
+        self._pending.clear()
