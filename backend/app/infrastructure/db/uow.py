@@ -4,9 +4,11 @@ from typing import Self, final
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.application.interfaces.repositories import (
+    RefreshSessionRepositoryProtocol,
     ShortUrlRepositoryProtocol,
     UserRepositoryProtocol,
 )
+from app.infrastructure.db.repositories.refresh_session import RefreshSessionRepository
 from app.infrastructure.db.repositories.short_url import ShortUrlRepository
 from app.infrastructure.db.repositories.user import UserRepository
 
@@ -21,6 +23,7 @@ class SqlAlchemyUnitOfWork:
 
     short_urls: ShortUrlRepositoryProtocol
     users: UserRepositoryProtocol
+    refresh_sessions: RefreshSessionRepositoryProtocol
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
@@ -32,6 +35,7 @@ class SqlAlchemyUnitOfWork:
         self._session = session
         self.short_urls = ShortUrlRepository(session)
         self.users = UserRepository(session)
+        self.refresh_sessions = RefreshSessionRepository(session)
         return self
 
     async def __aexit__(

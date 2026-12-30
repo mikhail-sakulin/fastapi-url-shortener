@@ -2,6 +2,7 @@ from types import TracebackType
 from typing import Protocol, Self
 
 from app.application.interfaces.repositories import (
+    RefreshSessionRepositoryProtocol,
     ShortUrlRepositoryProtocol,
     UserRepositoryProtocol,
 )
@@ -30,6 +31,9 @@ class UnitOfWorkProtocol(Protocol):
 
     @property
     def users(self) -> UserRepositoryProtocol: ...
+
+    @property
+    def refresh_sessions(self) -> RefreshSessionRepositoryProtocol: ...
 
     async def __aenter__(self) -> Self:
         """Открывает транзакцию в БД."""
