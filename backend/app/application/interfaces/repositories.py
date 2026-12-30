@@ -1,7 +1,9 @@
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Protocol
+from uuid import UUID
 
+from app.domain.entities.refresh_session import RefreshSession
 from app.domain.entities.short_url import ShortUrl
 from app.domain.entities.user import User
 from app.domain.value_objects.email import Email
@@ -51,4 +53,39 @@ class UserRepositoryProtocol(Protocol):
 
     async def get_by_email(self, email: Email) -> User | None:
         """Возвращает пользователя по email или None."""
+        ...
+
+
+class RefreshSessionRepositoryProtocol(Protocol):
+    """Протокол репозитория refresh-сессий."""
+
+    async def add(self, session: RefreshSession) -> None:
+        """Добавляет сессию."""
+        ...
+
+    async def get_by_id(self, session_id: UUID) -> RefreshSession | None:
+        """Возвращает сессию по id или None."""
+        ...
+
+    async def rotate(
+        self,
+        session_id: UUID,
+        old_jti: UUID,
+        new_jti: UUID,
+        used_at: datetime,
+        expires_at: datetime,
+    ) -> bool:
+        """
+        Заменяет jti сессии и продлевает ее, если текущий jti в БД равен old_jti.
+
+        Возвращает False, если сессии нет или jti в БД и old_jti не совпадают.
+        """
+        ...
+
+    async def delete(self, session_id: UUID) -> None:
+        """Удаляет сессию."""
+        ...
+
+    async def delete_by_user_id(self, user_id: int) -> None:
+        """Удаляет все сессии пользователя."""
         ...
