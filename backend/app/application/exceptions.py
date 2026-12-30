@@ -13,3 +13,8 @@ class ShortUrlNotFoundError(ApplicationError):
 @final
 class EmailAlreadyExistsError(ApplicationError):
     """Вызывается, если email уже занят другим неудаленным пользователем."""
+
+
+@final
+class InvalidTokenError(ApplicationError):
+    """Вызывается, если токен поддельный, поврежден, просрочен или не того типа."""
