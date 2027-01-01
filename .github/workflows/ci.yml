@@ -1,0 +1,114 @@
+# Проверяет код в dev-образе (форматирование, линтер, типы, миграции, тесты) и сборку prod-образа.
+
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  # Запуск пайплайна вручную из вкладки Actions на GitHub
+  workflow_dispatch:
+
+# Токену workflow доступно только чтение кода репозитория
+permissions:
+  contents: read
+
+# При новом запуске для той же ветки предыдущий незавершенный пайплайн отменяется
+concurrency:
+  # github.workflow - имя из name
+  # github.ref - полная ссылка на ветку, из которой запустился пайплайн, например refs/heads/main
+  # При запуске проверяется, есть ли в группе уже работающий пайплайн.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Любые активные пайплайны будут отменять старые, если они запущены или ожидают очереди в одной группе.
+  cancel-in-progress: true
+
+# Переменные окружения пайплайна
+env:
+  # Общая часть команд Compose
+  COMPOSE: docker compose -p url-shortener-test -f docker-compose.test.yaml --env-file .env.test
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    # Защита от зависания джобы
+    timeout-minutes: 15
+
+    steps:
+      # Копирование кода из репозитория внутрь виртуальной машины
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # Action от Docker, который активирует инструмент для сборки Docker-образов,
+      # нужен для кеширования слоев в образе приложения.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Сборка backend-dev образа.
+      # Тег должен совпадать с BACKEND_IMAGE:IMAGE_TAG из .env.test, чтобы Compose использовал
+      # этот образ и не собирал заново.
+      - name: Build dev image (cached)
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          target: dev-image
+          tags: url-shortener-backend:dev
+          load: true
+          cache-from: type=gha,scope=dev-app
+          cache-to: type=gha,mode=max,scope=dev-app
+
+      # Скачивание внешних образов
+      - name: Pull external images
+        run: $COMPOSE pull postgres redis
+
+      # Линтер Ruff
+      # --no-deps - запускает только указанный сервис без запуска зависимых сервисов, для статических
+      # проверок другие сервисы не нужны
+      - name: Lint (ruff check)
+        run: $COMPOSE run --rm --no-deps backend-tests ruff check .
+
+      # Форматтер Ruff
+      - name: Check formatting (ruff format)
+        run: $COMPOSE run --rm --no-deps backend-tests ruff format --check .
+
+      # Статическая проверка типов mypy
+      - name: Type check (mypy)
+        run: $COMPOSE run --rm --no-deps backend-tests mypy .
+
+      # Применяет миграции к пустой БД и проверяет, что модели соответствуют миграциям
+      # sh -c "..." - запускает внутри контейнера командную оболочку sh и передает ей строку с несколькими командами
+      # -c - указывает командной оболочке sh прочитать и выполнить следующий за ним текстовый аргумент как скрипт,
+      # а не искать файл с таким именем
+      - name: Check migrations (alembic)
+        run: $COMPOSE run --rm backend-tests sh -c "alembic upgrade head && alembic check"
+
+      # Выполнение тестов
+      - name: Run tests
+        run: $COMPOSE run --rm backend-tests pytest
+
+       # Сборка backend-prod образа для его проверки.
+      - name: Build prod image (cached)
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          target: prod-image
+          tags: url-shortener-backend:prod
+          load: true
+          # base-image общий с dev, поэтому читается и его кеш
+          cache-from: |
+            type=gha,scope=dev-app
+            type=gha,scope=prod-app
+          cache-to: type=gha,mode=max,scope=prod-app
+
+      # Проверяет, что в backend-prod-образе есть все зависимости и файлы для импорта приложения и воркера.
+      # Приложение не запускается, выполняются только импорты, подключения к БД и Redis не нужны.
+      - name: Check prod image imports
+        run: |
+          docker run --rm --env-file .env.test url-shortener-backend:prod \
+            python -c "import app.main, app.worker"
+      
+      # Остановка сервисов и удаление данных
+      - name: Cleanup
+        if: always()
+        run: $COMPOSE down -v
