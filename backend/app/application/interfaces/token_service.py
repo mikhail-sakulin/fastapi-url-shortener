@@ -7,7 +7,7 @@ from uuid import UUID
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RefreshTokenPayload:
     """
-    Данные из refresh-токена.
+    Данные из refresh-токена, DTO.
 
     Поля экземпляров:
         user_id: int - id пользователя (поле sub в JWT)
@@ -18,6 +18,15 @@ class RefreshTokenPayload:
     user_id: int
     session_id: UUID
     jti: UUID
+
+
+@final
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TokenPair:
+    """Access и refresh токены, выдаваемые клиенту, DTO."""
+
+    access_token: str
+    refresh_token: str
 
 
 class TokenServiceProtocol(Protocol):

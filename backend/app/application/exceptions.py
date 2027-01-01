@@ -18,3 +18,8 @@ class EmailAlreadyExistsError(ApplicationError):
 @final
 class InvalidTokenError(ApplicationError):
     """Вызывается, если токен поддельный, поврежден, просрочен или не того типа."""
+
+
+@final
+class InvalidCredentialsError(ApplicationError):
+    """Вызывается при неверном email или пароле."""

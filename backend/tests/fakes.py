@@ -5,7 +5,8 @@ from types import TracebackType
 from typing import Final, Self
 from uuid import UUID
 
-from app.application.exceptions import EmailAlreadyExistsError
+from app.application.exceptions import EmailAlreadyExistsError, InvalidTokenError
+from app.application.interfaces.token_service import RefreshTokenPayload
 from app.domain.entities.refresh_session import RefreshSession
 from app.domain.entities.short_url import ShortUrl
 from app.domain.entities.user import User
@@ -15,6 +16,7 @@ from app.domain.value_objects.original_url import OriginalUrl
 
 # Распространенные пароли, которые подходят по формату, но не проходят валидацию
 BLOCKED_PASSWORDS: Final[list[str]] = ["password123", "qwerty123"]
+DUMMY_PASSWORD_HASH: Final[str] = "hashed:dummy-password"
 
 
 class FakeShortUrlRepository:
@@ -115,12 +117,14 @@ class FakeUnitOfWork:
         self._in_context = False
         self.short_urls.rollback()
         self.users.rollback()
+        self.refresh_sessions.rollback()
 
     async def commit(self) -> None:
         if not self._in_context:
             raise RuntimeError("commit() можно вызывать только внутри блока async with")
         self.short_urls.commit()
         self.users.commit()
+        self.refresh_sessions.commit()
 
 
 class FakeShortUrlCache:
@@ -218,11 +222,20 @@ class FakeUserRepository:
             return None
         return replace(user)
 
+    async def get_by_id_for_update(self, user_id: int) -> User | None:
+        # Блокировки в fake нет, так как конкурентных транзакций нет
+        return await self.get_by_id(user_id)
+
     async def get_by_email(self, email: Email) -> User | None:
-        for user in [*self.committed.values(), *self._pending.values()]:
+        # Версии объектов из транзакции перекрывают закоммиченные
+        for user in {**self.committed, **self._pending}.values():
             if user.email == email and not user.is_deleted:
                 return replace(user)
         return None
+
+    async def update(self, user: User) -> None:
+        assert user.id is not None
+        self._pending[user.id] = replace(user)
 
     def commit(self) -> None:
         self.committed.update(self._pending)
@@ -236,12 +249,18 @@ class FakePasswordHasher:
     """Fake хешера пароля, реализует PasswordHasherProtocol."""
 
     HASH_PREFIX: Final[str] = "hashed:"
+    OLD_HASH_PREFIX: Final[str] = "old:"
 
     async def hash(self, password: str) -> str:
         return f"{self.HASH_PREFIX}{password}"
 
     async def verify_and_update(self, password: str, password_hash: str) -> tuple[bool, str | None]:
-        return password_hash == await self.hash(password), None
+        actual_hash = await self.hash(password)
+
+        if password_hash == f"{self.OLD_HASH_PREFIX}{password}":
+            return True, actual_hash
+
+        return password_hash == actual_hash, None
 
 
 class FakePasswordBlocklist:
@@ -310,3 +329,39 @@ class FakeRefreshSessionRepository:
 
     def rollback(self) -> None:
         self._pending.clear()
+
+
+class FakeTokenService:
+    """
+    Fake сервиса токенов, реализует TokenServiceProtocol.
+
+    Данные токенов записываются через двоеточие.
+    """
+
+    @staticmethod
+    def create_access(user_id: int) -> str:
+        return f"access:{user_id}"
+
+    @staticmethod
+    def create_refresh(user_id: int, session_id: UUID, jti: UUID) -> str:
+        return f"refresh:{user_id}:{session_id}:{jti}"
+
+    @staticmethod
+    def decode_access(token: str) -> int:
+        token_parts = token.split(":")
+        match token_parts:
+            case ["access", user_id]:
+                return int(user_id)
+            case _:
+                raise InvalidTokenError("Невалидный токен")
+
+    @staticmethod
+    def decode_refresh(token: str) -> RefreshTokenPayload:
+        token_parts = token.split(":")
+        match token_parts:
+            case ["refresh", user_id, session_id, jti]:
+                return RefreshTokenPayload(
+                    user_id=int(user_id), session_id=UUID(session_id), jti=UUID(jti)
+                )
+            case _:
+                raise InvalidTokenError("Невалидный токен")
