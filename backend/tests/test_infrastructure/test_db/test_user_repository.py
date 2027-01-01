@@ -82,3 +82,33 @@ class TestUserRepository:
             new_id = await repository.add(_make_user())
 
             assert new_id != deleted_id
+
+    async def test_get_user_for_update(
+        self, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        """Пользователь читается с блокировкой строки."""
+        async with session_factory() as session:
+            repository = UserRepository(session)
+            user = _make_user()
+            user.id = await repository.add(user)
+
+            assert await repository.get_by_id_for_update(user.id) == user
+
+    async def test_update_user(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        """Изменения пользователя сохраняются в БД."""
+        async with session_factory() as session:
+            repository = UserRepository(session)
+            user = _make_user()
+            user.id = await repository.add(user)
+            await session.commit()
+
+        user.password_hash = "new-hash"
+        user.record_login("203.0.113.5")
+
+        async with session_factory() as session:
+            await UserRepository(session).update(user)
+            await session.commit()
+
+        # Чтение в новой сессии - значения из БД, а не из памяти сессии
+        async with session_factory() as session:
+            assert await UserRepository(session).get_by_id(user.id) == user

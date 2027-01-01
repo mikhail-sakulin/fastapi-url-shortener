@@ -51,8 +51,21 @@ class UserRepositoryProtocol(Protocol):
         """Возвращает пользователя по id или None."""
         ...
 
+    async def get_by_id_for_update(self, user_id: int) -> User | None:
+        """
+        Возвращает пользователя по id или None и вешает жесткую блокировку (SELECT ... FOR UPDATE)
+        на его запись до конца транзакции.
+
+        Используется, когда пользователь читается для последующего изменения.
+        """
+        ...
+
     async def get_by_email(self, email: Email) -> User | None:
         """Возвращает пользователя по email или None."""
+        ...
+
+    async def update(self, user: User) -> None:
+        """Сохраняет изменения пользователя. Транзакцию не коммитит."""
         ...
 
 

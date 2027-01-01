@@ -1,6 +1,6 @@
 from typing import final
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -69,6 +69,19 @@ class UserRepository:
         model = await self._session.scalar(stmt)
         return to_entity(model) if model is not None else None
 
+    async def get_by_id_for_update(self, user_id: int) -> User | None:
+        """
+        Возвращает неудаленного пользователя по id или None и блокирует
+        строку (SELECT ... FOR UPDATE).
+        """
+        stmt = (
+            select(UserModel)
+            .where(UserModel.id == user_id, UserModel.is_deleted.is_(False))
+            .with_for_update()
+        )
+        model = await self._session.scalar(stmt)
+        return to_entity(model) if model is not None else None
+
     async def get_by_email(self, email: Email) -> User | None:
         """Возвращает неудаленного пользователя по email или None."""
         stmt = select(UserModel).where(
@@ -79,3 +92,20 @@ class UserRepository:
         # если записей 0. При наличии 2 и более записей вызывается MultipleResultsFound.
         model = result.scalar_one_or_none()
         return to_entity(model) if model is not None else None
+
+    async def update(self, user: User) -> None:
+        """Сохраняет изменения пользователя. Транзакцию не коммитит."""
+        stmt = (
+            update(UserModel)
+            .where(UserModel.id == user.id)
+            .values(
+                username=user.username.value,
+                email=user.email.value,
+                password_hash=user.password_hash,
+                last_login_at=user.last_login_at,
+                last_login_ip=user.last_login_ip,
+                is_deleted=user.is_deleted,
+                deleted_at=user.deleted_at,
+            )
+        )
+        await self._session.execute(stmt)
