@@ -1,7 +1,12 @@
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
-from app.application.exceptions import EmailAlreadyExistsError, ShortUrlNotFoundError
+from app.application.exceptions import (
+    EmailAlreadyExistsError,
+    InvalidCredentialsError,
+    InvalidTokenError,
+    ShortUrlNotFoundError,
+)
 from app.domain.exceptions import (
     InvalidEmailError,
     InvalidOriginalUrlError,
@@ -63,4 +68,26 @@ def register_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             content={"detail": str(exc)},
             status_code=status.HTTP_409_CONFLICT,
+        )
+
+    @app.exception_handler(InvalidCredentialsError)
+    async def invalid_credentials_handler(
+        request: Request, exc: InvalidCredentialsError
+    ) -> JSONResponse:
+        """Неверный email или пароль."""
+        return JSONResponse(
+            content={"detail": str(exc)},
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            # При ответе с 401 кодом по стандарту HTTP нужно в заголовке показать
+            # клиенту схему аутентификации.
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    @app.exception_handler(InvalidTokenError)
+    async def invalid_token_handler(request: Request, exc: InvalidTokenError) -> JSONResponse:
+        """Токен отсутствует или недействителен."""
+        return JSONResponse(
+            content={"detail": str(exc)},
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            headers={"WWW-Authenticate": "Bearer"},
         )

@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.domain.services.slug_codec import SlugCodec
 from app.infrastructure.db.session import create_app_async_engine
 from app.infrastructure.redis.client import create_redis_client
+from app.infrastructure.security.token_service import JwtTokenService
 from tests.utils.db_utils import check_is_test_db_name, execute_admin_sql, run_migrations
 from tests.utils.redis_utils import redis_db_for_worker
 
@@ -16,8 +17,8 @@ from tests.utils.redis_utils import redis_db_for_worker
 # Ключ для slug только для тестов, должен быть не короче 16 байт
 TEST_SLUG_KEY = b"test-key-0123456789"
 
-# В Redis по умолчанию 16 логических БД, номера 0...15
-_REDIS_DB_COUNT = 16
+# Ключ для JWT для тестов, должен быть не короче 32 байт
+TEST_JWT_KEY = "test-jwt-key-not-secret-test-jwt-key"
 
 
 @pytest.fixture(scope="session")
@@ -26,7 +27,7 @@ def test_db_url(worker_id: str) -> URL:
     URL тестовой БД текущего процесса.
 
     worker_id предоставляет pytest-xdist: "gw0", "gw1", ... или "master" без xdist.
-    Хост, пользователь и пароль берутся из настроек приложения (.env.dev).
+    Хост, пользователь и пароль берутся из настроек приложения (.env-файла).
     """
     dev_url: URL = get_settings().database.url
     name = check_is_test_db_name(f"test_{dev_url.database}_{worker_id}")
@@ -98,6 +99,12 @@ async def session_factory(engine: AsyncEngine) -> AsyncIterator[async_sessionmak
 def slug_codec() -> SlugCodec:
     """Кодек с тестовым ключом."""
     return SlugCodec(TEST_SLUG_KEY)
+
+
+@pytest.fixture
+def token_service() -> JwtTokenService:
+    """Сервис токенов с тестовым ключом."""
+    return JwtTokenService(TEST_JWT_KEY, access_ttl_seconds=60, refresh_ttl_seconds=60)
 
 
 @pytest.fixture(scope="session")

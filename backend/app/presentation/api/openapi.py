@@ -111,3 +111,34 @@ EMAIL_ALREADY_EXISTS_RESPONSE: dict[str, Any] = {
     "description": "Email уже занят другим пользователем.",
     "content": {"application/json": {"example": {"detail": "Email уже занят"}}},
 }
+
+INVALID_CREDENTIALS_RESPONSE: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "Неверный email или пароль.",
+    "content": {"application/json": {"example": {"detail": "Неверный email или пароль"}}},
+}
+
+# Описание успешного ответа, в котором устанавливается refresh cookie
+TOKENS_RESPONSE: dict[str, Any] = {
+    "headers": {
+        "Set-Cookie": {
+            "description": "Cookie `refresh_token` с refresh-токеном.",
+            "schema": {
+                "type": "string",
+                "example": (
+                    # HttpOnly - cookie недоступна из JavaScript.
+                    # SameSite=Strict - cookie не отправляется с запросами с других сайтов.
+                    # Secure - отправка только по HTTPS, отключается через COOKIE_SECURE=false
+                    "refresh_token=<jwt>; HttpOnly; Max-Age=1209600; "
+                    "Path=/api/v1/auth; SameSite=strict; Secure"
+                ),
+            },
+        }
+    },
+}
+
+INVALID_REFRESH_TOKEN_RESPONSE: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "Refresh-токена нет, он недействителен или уже использован.",
+    "content": {"application/json": {"example": {"detail": "Невалидный токен"}}},
+}

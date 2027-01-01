@@ -1,4 +1,4 @@
-from typing import final
+from typing import Literal, final
 
 from pydantic import BaseModel, Field, SecretStr
 
@@ -50,3 +50,20 @@ class RegisterUserResponse(BaseModel):
     id: int
     username: str
     email: str
+
+
+@final
+class LoginUserRequest(BaseModel):
+    """Данные для входа пользователя."""
+
+    email: str = Field(title="Email", examples=["user@example.com"])
+    password: SecretStr = Field(title="Пароль", examples=["strong-pass"])
+
+
+@final
+class TokenResponse(BaseModel):
+    """Access-токен. Refresh-токен передается только в cookie."""
+
+    access_token: str = Field(title="Access-токен")
+    # Literal["bearer"] - разрешено только значение "bearer"
+    token_type: Literal["bearer"] = Field(default="bearer", title="Тип токена")
