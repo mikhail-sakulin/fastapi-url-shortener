@@ -39,3 +39,8 @@ class User:
     last_login_ip: str | None = None
     is_deleted: bool = False
     deleted_at: datetime | None = None
+
+    def record_login(self, ip: str) -> None:
+        """Задает время и IP-адрес последнего входа."""
+        self.last_login_at = datetime.now(UTC)
+        self.last_login_ip = ip
