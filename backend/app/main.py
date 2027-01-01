@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from typing import Final
 
 from fastapi import FastAPI, status
@@ -17,6 +18,7 @@ from app.infrastructure.redis.click_counter import RedisClickCounter
 from app.infrastructure.redis.client import create_redis_client
 from app.infrastructure.security.password_blocklist import FilePasswordBlocklist
 from app.infrastructure.security.password_hasher import Argon2PasswordHasher
+from app.infrastructure.security.token_service import JwtTokenService
 from app.presentation.api.error_handlers import register_error_handlers
 from app.presentation.api.openapi import (
     API_DESCRIPTION,
@@ -43,14 +45,25 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     redis_client = create_redis_client(settings.redis)
     session_factory = create_session_factory(engine)
     max_id_tracker = MaxIdTracker(uow_factory=lambda: SqlAlchemyUnitOfWork(session_factory))
+    password_hasher = Argon2PasswordHasher()
 
     application.state.session_factory = session_factory
     application.state.short_url_cache = RedisShortUrlCache(redis_client)
     application.state.slug_codec = SlugCodec(settings.slug.secret_key.get_secret_value().encode())
     application.state.max_id_tracker = max_id_tracker
     application.state.click_counter = RedisClickCounter(redis_client)
-    application.state.password_hasher = Argon2PasswordHasher()
+    application.state.password_hasher = password_hasher
+    # Фиктивный хеш для логина с неизвестным email для одинакового времени ответа (сокрытие
+    # от клиента, зарегистрирован email или нет).
+    application.state.dummy_password_hash = await password_hasher.hash("dummy-password")
     application.state.password_blocklist = FilePasswordBlocklist()
+    application.state.token_service = JwtTokenService(
+        settings.jwt.secret_key.get_secret_value(),
+        access_ttl_seconds=settings.jwt.access_ttl_seconds,
+        refresh_ttl_seconds=settings.jwt.refresh_ttl_seconds,
+    )
+    application.state.refresh_ttl = timedelta(seconds=settings.jwt.refresh_ttl_seconds)
+    application.state.cookie_secure = settings.cookie.secure
 
     refresh_max_id_task = asyncio.create_task(
         run_periodically(

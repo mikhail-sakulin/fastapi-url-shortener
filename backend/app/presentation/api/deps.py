@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -6,9 +7,12 @@ from app.application.interfaces.cache import ShortUrlCacheProtocol
 from app.application.interfaces.click_counter import ClickCounterProtocol
 from app.application.interfaces.password_blocklist import PasswordBlocklistProtocol
 from app.application.interfaces.password_hasher import PasswordHasherProtocol
+from app.application.interfaces.token_service import TokenServiceProtocol
 from app.application.interfaces.uow import UnitOfWorkProtocol
 from app.application.services.max_id_tracker import MaxIdTracker
 from app.application.use_cases.create_short_url import CreateShortUrlUseCase
+from app.application.use_cases.login_user import LoginUserUseCase
+from app.application.use_cases.refresh_tokens import RefreshTokensUseCase
 from app.application.use_cases.register_user import RegisterUserUseCase
 from app.application.use_cases.resolve_short_url import ResolveShortUrlUseCase
 from app.domain.services.slug_codec import SlugCodec
@@ -61,6 +65,30 @@ def get_password_blocklist(request: Request) -> PasswordBlocklistProtocol:
     return password_blocklist
 
 
+def get_token_service(request: Request) -> TokenServiceProtocol:
+    """Возвращает сервис токенов, созданный в lifespan."""
+    token_service: TokenServiceProtocol = request.app.state.token_service
+    return token_service
+
+
+def get_dummy_password_hash(request: Request) -> str:
+    """Возвращает фиктивный хеш пароля, созданный в lifespan."""
+    dummy_password_hash: str = request.app.state.dummy_password_hash
+    return dummy_password_hash
+
+
+def get_refresh_ttl(request: Request) -> timedelta:
+    """Возвращает срок жизни refresh-сессии."""
+    refresh_ttl: timedelta = request.app.state.refresh_ttl
+    return refresh_ttl
+
+
+def get_cookie_secure(request: Request) -> bool:
+    """Возвращает значение флага Secure для cookie."""
+    cookie_secure: bool = request.app.state.cookie_secure
+    return cookie_secure
+
+
 def get_create_short_url_use_case(
     uow: Annotated[UnitOfWorkProtocol, Depends(get_uow)],
     slug_codec: Annotated[SlugCodec, Depends(get_slug_codec)],
@@ -96,3 +124,29 @@ def get_register_user_use_case(
     return RegisterUserUseCase(
         uow=uow, password_hasher=password_hasher, password_blocklist=password_blocklist
     )
+
+
+def get_login_user_use_case(
+    uow: Annotated[UnitOfWorkProtocol, Depends(get_uow)],
+    password_hasher: Annotated[PasswordHasherProtocol, Depends(get_password_hasher)],
+    token_service: Annotated[TokenServiceProtocol, Depends(get_token_service)],
+    refresh_ttl: Annotated[timedelta, Depends(get_refresh_ttl)],
+    dummy_password_hash: Annotated[str, Depends(get_dummy_password_hash)],
+) -> LoginUserUseCase:
+    """Возвращает use case входа пользователя."""
+    return LoginUserUseCase(
+        uow=uow,
+        password_hasher=password_hasher,
+        token_service=token_service,
+        refresh_ttl=refresh_ttl,
+        dummy_password_hash=dummy_password_hash,
+    )
+
+
+def get_refresh_tokens_use_case(
+    uow: Annotated[UnitOfWorkProtocol, Depends(get_uow)],
+    token_service: Annotated[TokenServiceProtocol, Depends(get_token_service)],
+    refresh_ttl: Annotated[timedelta, Depends(get_refresh_ttl)],
+) -> RefreshTokensUseCase:
+    """Возвращает use case обновления токенов."""
+    return RefreshTokensUseCase(uow=uow, token_service=token_service, refresh_ttl=refresh_ttl)
