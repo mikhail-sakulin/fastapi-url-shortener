@@ -44,3 +44,15 @@ class User:
         """Задает время и IP-адрес последнего входа."""
         self.last_login_at = datetime.now(UTC)
         self.last_login_ip = ip
+
+    def get_required_id(self) -> int:
+        """
+        Возвращает id сохраненного пользователя.
+
+        Raises:
+            RuntimeError: вызывается, если пользователь еще не сохранен в БД
+        """
+        if self.id is None:
+            # Если нет id у прочитанного из БД пользователя, то это ошибка в коде - 500 ответ
+            raise RuntimeError("У пользователя нет id")
+        return self.id
