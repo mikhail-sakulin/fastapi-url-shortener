@@ -87,6 +87,15 @@ plugins = ["pydantic.mypy"]
 exclude = ["alembic/"]
 
 
+[tool.pydantic-mypy]
+# Проверяет типы аргументов при создании экземпляров схем Pydantic. По умолчанию с
+# plugins = ["pydantic.mypy"] mypy разрешает передавать Any, рассчитывая на приведение типов самим Pydantic.
+init_typed = true
+# Запрещает при создании экземпляров схем Pydantic передачу полей, которых нет в схеме. По умолчанию с
+# plugins = ["pydantic.mypy"] mypy разрешает лишние аргументы (по умолчанию pydantic игнорирует лишние).
+init_forbid_extra = true
+
+
 [tool.pytest.ini_options]
 # Каталог с тестами
 testpaths = ["tests"]
