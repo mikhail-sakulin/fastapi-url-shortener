@@ -1,7 +1,9 @@
-from typing import Literal, final
+from datetime import datetime
+from typing import Literal, Self, final
 
 from pydantic import BaseModel, Field, SecretStr
 
+from app.domain.entities.user import User
 from app.domain.value_objects.original_url import OriginalUrl
 from app.domain.value_objects.slug import Slug
 
@@ -44,12 +46,23 @@ class RegisterUserRequest(BaseModel):
 
 
 @final
-class RegisterUserResponse(BaseModel):
-    """Данные пользователя в ответе после регистрации."""
+class UserResponse(BaseModel):
+    """Данные пользователя."""
 
     id: int
     username: str
     email: str
+    created_at: datetime
+
+    @classmethod
+    def from_entity(cls, user: User) -> Self:
+        """Создает ответ из доменной сущности."""
+        return cls(
+            id=user.get_required_id(),
+            username=user.username.value,
+            email=user.email.value,
+            created_at=user.created_at,
+        )
 
 
 @final
@@ -67,3 +80,11 @@ class TokenResponse(BaseModel):
     access_token: str = Field(title="Access-токен")
     # Literal["bearer"] - разрешено только значение "bearer"
     token_type: Literal["bearer"] = Field(default="bearer", title="Тип токена")
+
+
+@final
+class ChangePasswordRequest(BaseModel):
+    """Данные для смены пароля."""
+
+    current_password: SecretStr = Field(title="Текущий пароль", examples=["strong-pass"])
+    new_password: SecretStr = Field(title="Новый пароль", examples=["new-strong-pass"])

@@ -11,6 +11,8 @@ from tests.fakes import BLOCKED_PASSWORDS
 _REGISTER_URL = "/api/v1/auth/register"
 _LOGIN_URL = "/api/v1/auth/login"
 _REFRESH_URL = "/api/v1/auth/refresh"
+_LOGOUT_URL = "/api/v1/auth/logout"
+_LOGOUT_ALL_URL = "/api/v1/auth/logout-all"
 # Корректное тело запроса
 _BODY = {"username": "new_user", "email": "user@example.com", "password": "strong-pass"}
 
@@ -44,7 +46,7 @@ class TestRegister:
 
         body = response.json()
 
-        assert set(body) == {"id", "username", "email"}
+        assert set(body) == {"id", "username", "email", "created_at"}
         assert body["username"] == _BODY["username"]
         assert body["email"] == _BODY["email"]
 
@@ -167,3 +169,58 @@ class TestRefresh:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.headers["www-authenticate"] == "Bearer"
         assert "set-cookie" not in response.headers
+
+
+class TestLogout:
+    """POST /api/v1/auth/logout."""
+
+    async def test_end_session(self, client: AsyncClient) -> None:
+        """После выхода refresh-токен больше нерабочий."""
+        refresh_token = await _register_login_and_get_refresh_token(client)
+
+        logout_response = await client.post(_LOGOUT_URL, headers=_cookie_header(refresh_token))
+        refreshed_response = await client.post(_REFRESH_URL, headers=_cookie_header(refresh_token))
+
+        assert logout_response.status_code == status.HTTP_204_NO_CONTENT
+        assert "Max-Age=0" in logout_response.headers["set-cookie"]
+        assert refreshed_response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    @pytest.mark.parametrize("headers", [{}, _cookie_header("invalid")])
+    async def test_clear_cookie_without_valid_token(
+        self, client: AsyncClient, headers: dict[str, str]
+    ) -> None:
+        """Без cookie или с поврежденным токеном возвращается 204, cookie удаляется."""
+        response = await client.post(_LOGOUT_URL, headers=headers)
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        cookie = response.headers["set-cookie"]
+        # При "Max-Age=0" браузер удаляет куку
+        assert "Max-Age=0" in cookie
+        assert "Path=/api/v1/auth" in cookie
+
+
+class TestLogoutAll:
+    """POST /api/v1/auth/logout-all."""
+
+    async def test_end_all_sessions(self, client: AsyncClient) -> None:
+        """После выхода все refresh-токен пользователя не работают, удаляются все refresh-сессии."""
+        await client.post(_REGISTER_URL, json=_BODY)
+
+        credentials = {"email": _BODY["email"], "password": _BODY["password"]}
+        first_login = await client.post(_LOGIN_URL, json=credentials)
+        second_login = await client.post(_LOGIN_URL, json=credentials)
+
+        access_token = first_login.json()["access_token"]
+        logout_all_response = await client.post(
+            _LOGOUT_ALL_URL, headers={"Authorization": f"Bearer {access_token}"}
+        )
+
+        assert logout_all_response.status_code == status.HTTP_204_NO_CONTENT
+        assert "Max-Age=0" in logout_all_response.headers["set-cookie"]
+
+        for login_response in (first_login, second_login):
+            refresh_token = login_response.cookies[REFRESH_COOKIE_NAME]
+            refresh_response = await client.post(
+                _REFRESH_URL, headers=_cookie_header(refresh_token)
+            )
+            assert refresh_response.status_code == status.HTTP_401_UNAUTHORIZED

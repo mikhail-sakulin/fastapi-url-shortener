@@ -29,3 +29,14 @@ def set_refresh_cookie(
         httponly=True,
         samesite="strict",
     )
+
+
+def clear_refresh_cookie(response: Response, *, secure: bool) -> None:
+    """Добавляет в ответ удаление cookie с refresh-токеном (Max-Age=0)."""
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        path=REFRESH_COOKIE_PATH,
+        secure=secure,
+        httponly=True,
+        samesite="strict",
+    )

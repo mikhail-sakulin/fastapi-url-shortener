@@ -30,6 +30,10 @@ API_TAGS: list[dict[str, Any]] = [
         "name": "Auth",
         "description": "Регистрация и аутентификация пользователей.",
     },
+    {
+        "name": "Users",
+        "description": "Текущий пользователь.",
+    },
 ]
 
 
@@ -141,4 +145,48 @@ INVALID_REFRESH_TOKEN_RESPONSE: dict[str, Any] = {
     "model": ErrorResponse,
     "description": "Refresh-токена нет, он недействителен или уже использован.",
     "content": {"application/json": {"example": {"detail": "Невалидный токен"}}},
+}
+
+LOGOUT_RESPONSE: dict[str, Any] = {
+    "headers": {
+        "Set-Cookie": {
+            "description": "Удаление cookie `refresh_token`.",
+            "schema": {
+                "type": "string",
+                "example": (
+                    'refresh_token=""; Max-Age=0; Path=/api/v1/auth; HttpOnly; '
+                    "SameSite=strict; Secure"
+                ),
+            },
+        }
+    },
+}
+
+INVALID_ACCESS_TOKEN_RESPONSE: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "Access-токена нет или он недействителен.",
+    "content": {"application/json": {"example": {"detail": "Невалидный токен"}}},
+}
+
+INVALID_PASSWORD_CHANGE_RESPONSE: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "Неверный текущий пароль или новый пароль не прошел проверку.",
+    "content": {
+        "application/json": {
+            "examples": {
+                "current_password": {
+                    "summary": "Неверный текущий пароль",
+                    "value": {"detail": "Неверный текущий пароль"},
+                },
+                "same_password": {
+                    "summary": "Пароль не изменился",
+                    "value": {"detail": "Новый пароль совпадает с текущим"},
+                },
+                "common_password": {
+                    "summary": "Распространенный пароль",
+                    "value": {"detail": "Пароль слишком распространен"},
+                },
+            }
+        }
+    },
 }
