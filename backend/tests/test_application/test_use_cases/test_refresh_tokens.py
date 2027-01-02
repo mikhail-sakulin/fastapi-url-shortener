@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from typing import Final
 from uuid import uuid4
 
@@ -6,27 +5,11 @@ import pytest
 
 from app.application.exceptions import InvalidTokenError
 from app.application.use_cases.refresh_tokens import RefreshTokensUseCase
-from app.domain.entities.refresh_session import RefreshSession
 from tests.fakes import FakeTokenService, FakeUnitOfWork
+from tests.utils.refresh_session_utils import add_refresh_session
 
 
 _USER_ID: Final[int] = 1
-
-
-async def _add_refresh_session(uow: FakeUnitOfWork) -> RefreshSession:
-    """Создает refresh-сессию через fake uow."""
-    refresh_session = RefreshSession(
-        id=uuid4(),
-        user_id=_USER_ID,
-        current_jti=uuid4(),
-        ip="127.0.0.1",
-        expires_at=datetime.now(UTC),
-    )
-    async with uow:
-        await uow.refresh_sessions.add(refresh_session)
-        await uow.commit()
-
-    return refresh_session
 
 
 class TestRefreshTokens:
@@ -39,7 +22,7 @@ class TestRefreshTokens:
         token_service: FakeTokenService,
     ) -> None:
         """Выдается новая пара токенов, сессия получает новый jti и продлевается."""
-        refresh_session = await _add_refresh_session(uow)
+        refresh_session = await add_refresh_session(uow, _USER_ID)
         old_token = token_service.create_refresh(
             _USER_ID, refresh_session.id, refresh_session.current_jti
         )
@@ -62,7 +45,7 @@ class TestRefreshTokens:
         token_service: FakeTokenService,
     ) -> None:
         """Повторное использование старого токена удаляет сессию, новый токен тоже не работает."""
-        refresh_session = await _add_refresh_session(uow)
+        refresh_session = await add_refresh_session(uow, _USER_ID)
         old_token = token_service.create_refresh(
             _USER_ID, refresh_session.id, refresh_session.current_jti
         )
