@@ -4,10 +4,9 @@ from typing import final
 from app.application.interfaces.password_blocklist import PasswordBlocklistProtocol
 from app.application.interfaces.password_hasher import PasswordHasherProtocol
 from app.application.interfaces.uow import UnitOfWorkProtocol
+from app.application.services.password_validation import validate_new_password
 from app.domain.entities.user import User
-from app.domain.exceptions import InvalidPasswordError
 from app.domain.value_objects.email import Email
-from app.domain.value_objects.password import Password
 from app.domain.value_objects.username import Username
 
 
@@ -41,10 +40,8 @@ class RegisterUserUseCase:
         """
         username_vo = Username(raw_username)
         email_vo = Email(raw_email)
-        password_vo = Password(raw_password)
 
-        if self.password_blocklist.is_blocked(password_vo.value):
-            raise InvalidPasswordError("Пароль слишком распространен")
+        password_vo = validate_new_password(raw_password, self.password_blocklist)
 
         # Медленное хеширование пароля до начала транзакции
         password_hash = await self.password_hasher.hash(password_vo.value)
