@@ -4,8 +4,10 @@ from fastapi.responses import JSONResponse
 from app.application.exceptions import (
     EmailAlreadyExistsError,
     InvalidCredentialsError,
+    InvalidCurrentPasswordError,
     InvalidTokenError,
     ShortUrlNotFoundError,
+    UserNotFoundError,
 )
 from app.domain.exceptions import (
     InvalidEmailError,
@@ -90,4 +92,23 @@ def register_error_handlers(app: FastAPI) -> None:
             content={"detail": str(exc)},
             status_code=status.HTTP_401_UNAUTHORIZED,
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    @app.exception_handler(UserNotFoundError)
+    async def user_not_found_handler(request: Request, exc: UserNotFoundError) -> JSONResponse:
+        """Пользователя, выполняющего запрос, нет или он удален."""
+        return JSONResponse(
+            content={"detail": str(exc)},
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    @app.exception_handler(InvalidCurrentPasswordError)
+    async def invalid_current_password_handler(
+        request: Request, exc: InvalidCurrentPasswordError
+    ) -> JSONResponse:
+        """Неверный текущий пароль при смене пароля."""
+        return JSONResponse(
+            content={"detail": str(exc)},
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
