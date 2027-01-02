@@ -23,3 +23,13 @@ class InvalidTokenError(ApplicationError):
 @final
 class InvalidCredentialsError(ApplicationError):
     """Вызывается при неверном email или пароле."""
+
+
+@final
+class UserNotFoundError(ApplicationError):
+    """Вызывается, если пользователь не найден или удален."""
+
+
+@final
+class InvalidCurrentPasswordError(ApplicationError):
+    """Вызывается, если при смене пароля неверно указан текущий пароль."""

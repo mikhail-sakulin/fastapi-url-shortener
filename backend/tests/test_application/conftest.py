@@ -5,9 +5,12 @@ import pytest
 
 from app.application.interfaces.uow import UnitOfWorkProtocol
 from app.application.services.max_id_tracker import MaxIdTracker
+from app.application.use_cases.change_password import ChangePasswordUseCase
 from app.application.use_cases.create_short_url import CreateShortUrlUseCase
 from app.application.use_cases.flush_clicks import FlushClicksUseCase
+from app.application.use_cases.get_current_user import GetCurrentUserUseCase
 from app.application.use_cases.login_user import LoginUserUseCase
+from app.application.use_cases.logout_user import LogoutUserUseCase
 from app.application.use_cases.refresh_tokens import RefreshTokensUseCase
 from app.application.use_cases.register_user import RegisterUserUseCase
 from app.application.use_cases.resolve_short_url import ResolveShortUrlUseCase
@@ -142,4 +145,30 @@ def refresh_tokens_use_case(
     """Use case обновления access и refresh токенов на fake-зависимостях."""
     return RefreshTokensUseCase(
         uow=uow, token_service=token_service, refresh_ttl=timedelta(days=14)
+    )
+
+
+@pytest.fixture
+def logout_user_use_case(uow: FakeUnitOfWork, token_service: FakeTokenService) -> LogoutUserUseCase:
+    """Use case выхода на fake-зависимостях."""
+    return LogoutUserUseCase(uow=uow, token_service=token_service)
+
+
+@pytest.fixture
+def get_current_user_use_case(
+    uow: FakeUnitOfWork, token_service: FakeTokenService
+) -> GetCurrentUserUseCase:
+    """Use case получения текущего пользователя на fake-зависимостях."""
+    return GetCurrentUserUseCase(uow=uow, token_service=token_service)
+
+
+@pytest.fixture
+def change_password_use_case(
+    uow: FakeUnitOfWork, password_hasher: FakePasswordHasher
+) -> ChangePasswordUseCase:
+    """Use case смены пароля на fake-зависимостях."""
+    return ChangePasswordUseCase(
+        uow=uow,
+        password_hasher=password_hasher,
+        password_blocklist=FakePasswordBlocklist({*BLOCKED_PASSWORDS}),
     )
